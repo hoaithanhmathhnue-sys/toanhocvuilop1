@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐢</text></svg>">
-  <script type="module" crossorigin src="/assets/index-BKVnYFAI.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-j31Qi47f.css">
+  <link rel="stylesheet" href="/katex/katex.min.css">
+  <script type="module" crossorigin src="/assets/index-tbfIibYf.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-wlvopkvS.css">
 </head>
 <body>
   <div id="app">
@@ -27,8 +28,11 @@
         </div>
       </div>
       <div class="hdr-right">
+        <button class="story-btn profile-btn" id="btnProfileHeader" title="Chọn tên học sinh / nhóm / nơi học">🎒 Chọn tên</button>
+        <button class="story-btn summary-btn" id="btnOpenSummary" title="Xem bảng điểm tổng kết 7 thử thách">🏆 <span id="hdrTotalScore">0</span>/700đ</button>
+        <button class="story-btn teacher-btn" id="btnOpenTeacher" title="Bảng thống kê &amp; quản lý lớp Giáo viên">📊 Giáo viên</button>
         <button class="story-btn" id="btnOpenIntro" title="Mở đầu Sự tích Hồ Gươm">📜 Khởi hành</button>
-        <button class="story-btn outro-btn" id="btnOpenOutro" title="Lời kết Hồ Gươm">🏆 Đoạn kết</button>
+        <button class="story-btn outro-btn" id="btnOpenOutro" title="Lời kết Hồ Gươm">👑 Đoạn kết</button>
         <div class="star-pill" id="starPill">⭐ <span id="totalStars">0</span></div>
         <button class="icon-btn" id="soundToggle" title="Bật/tắt âm thanh">🔊</button>
       </div>
@@ -65,6 +69,22 @@
           </div>
         </div>
 
+        <!-- THANH HỒ SƠ HỌC SINH / NHÓM & TIẾN ĐỘ 700 ĐIỂM -->
+        <div class="home-profile-bar" id="homeProfileBar">
+          <div class="hpb-left">
+            <div class="hpb-who" id="homeProfileText">🎒 Chưa chọn tên học sinh / nhóm</div>
+            <div class="hpb-prog">
+              <span id="homeTotalScoreTxt">Tổng hành trình 7 thử thách: <b>0 / 700 điểm</b> (0/7 đã hoàn thành)</span>
+              <div class="hpb-track"><div class="hpb-fill" id="homeProgFill" style="width:0%"></div></div>
+            </div>
+          </div>
+          <div class="hpb-actions">
+            <button class="hpb-btn blue" id="btnHomeProfile">✏️ Chọn tên / Nhóm / Nơi học</button>
+            <button class="hpb-btn purple" id="btnHomeSummary">🏆 Bảng điểm 7 thử thách</button>
+            <button class="hpb-btn green" id="btnHomeTeacher">📊 Giáo viên &amp; Thống kê</button>
+          </div>
+        </div>
+
         <!-- 7 THỬ THÁCH GRID (Khớp bản đồ) -->
         <div class="game-grid" id="gameGrid"></div>
 
@@ -84,6 +104,17 @@
             <tr><td>7. Chinh phục đỉnh cao</td><td>Xếp tháp gạch 5 tầng & đếm lâu đài</td><td>Điền số lượng gạch, đếm khối</td><td>Kiểm chứng cấu trúc và tổng kết</td><td>Ôn tập tổng hợp, rèn luyện tư duy</td></tr>
           </table>
           <p><i>Ghi chú: Thần Rùa Kim Quy luôn khen ngợi khi đúng, gợi mở và cho thử lại khi chưa đúng, không trừ điểm để khích lệ trẻ tự tin.</i></p>
+        </div>
+
+        <!-- BRANDING GIAOVIENAI (chuẩn docx-katex-edu-game) -->
+        <div class="gvai-brand-footer">
+          <a class="gvai-brand-link" href="https://giaovienai.vercel.app/" target="_blank" rel="noopener" onclick="event.stopPropagation()">
+            <img src="/assets/logo-giaovienai.png" alt="Logo GIAOVIENAI">
+            <div>
+              <strong>GIAOVIENAI · Webtool AI dành cho giáo viên</strong>
+              <span>https://giaovienai.vercel.app/</span>
+            </div>
+          </a>
         </div>
       </section>
 
@@ -198,7 +229,34 @@
         <div class="result-card" id="resultBox"></div>
       </section>
 
+      <!-- QBANK WORD PRACTICE SCREEN (chuẩn docx-katex-edu-game) -->
+      <section class="screen" id="screen-qbank">
+        <div class="game-header">
+          <button class="back-btn" id="backBtnQbank">← Về nhà</button>
+          <div class="game-title">📝 Đề Ôn Tập Word (.docx) Của Giáo Viên</div>
+          <div class="round-pills" id="qbankPills"></div>
+        </div>
+        <div class="qbank-card" id="qbankArea"></div>
+      </section>
+
     </main>
+
+    <!-- ==================== MODAL BẢNG TỔNG KẾT 7 THỬ THÁCH (700 ĐIỂM) ==================== -->
+    <div class="modal-overlay" id="modalSummary">
+      <div class="modal-card summary-card">
+        <div class="modal-header">
+          <div class="modal-badge">🏆 BẢNG ĐIỂM TOÀN HÀNH TRÌNH</div>
+          <h2 class="modal-title">Tổng Kết 7 Thử Thách Vương Quốc Toán Học</h2>
+          <button class="modal-close" id="closeSummaryBtn" title="Đóng">✕</button>
+        </div>
+        <div id="summaryBody" style="padding:14px 18px 10px;display:flex;flex-direction:column;gap:12px"></div>
+        <div class="modal-actions">
+          <button class="big-btn btn-green" id="summaryCertBtn">🖼️ Tải Phiếu Thành Tích (.png)</button>
+          <button class="big-btn btn-orange" id="summaryResetBtn">🧹 Chơi lại từ đầu</button>
+          <button class="big-btn btn-purple" id="summaryCloseAction">🏠 Tiếp tục chinh phục</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ==================== MODAL SLIDE MỞ ĐẦU (SỰ TÍCH HỒ GƯƠM) ==================== -->
     <div class="modal-overlay" id="modalIntro">
@@ -252,5 +310,8 @@
     <div id="confetti"></div>
   </div>
 
+  <script src="/lib/qbank.js" data-store="gvai_toanhocvuilop1_v1" data-db="gvai_toanhocvuilop1_db_v1"></script>
+  <script src="/lib/firebase-config.js"></script>
+  <script src="/lib/classroom-sync.js?v=sync1"></script>
 </body>
 </html>

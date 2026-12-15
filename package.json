@@ -1,13 +1,14 @@
 {
   "name": "toan1-game",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Trò chơi Toán học Kỳ Diệu cho học sinh Lớp 1 - Hình học & Đo lường",
+  "description": "Trò chơi Toán học Kỳ Diệu cho học sinh Lớp 1 - Hình học & Đo lường (tích hợp Bảng điểm 100 & Thống kê Firebase Giáo viên)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "vite": "^8.2.2"

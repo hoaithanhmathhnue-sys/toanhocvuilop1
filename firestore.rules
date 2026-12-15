@@ -1,0 +1,301 @@
+rules_version = '2';
+
+// ============================================================================
+// BỘ QUY TẮC BẢO MẬT FIRESTORE (DÙNG CHUNG CHO CẢ 2 APP TOÁN LỚP 1)
+//  1. Vương quốc Toán học Lớp 1 (toanhocvuilop1)
+//  2. Nhà Du Hành Vũ Trụ – Chinh Phục Không Gian (nhaduhanhvutru)
+//
+// Assumed Data Model:
+// ----------------------------------------------------------------------------
+// Collection: teachers/{uid}
+//   - uid: string (required, == path uid, immutable)
+//   - email: string (required, 3..200)
+//   - displayName: string (required, 1..100)
+//   - schoolName: string (optional, 0..120)
+//   - role: string (required, == 'teacher', immutable)
+//   - createdAt: timestamp (optional)
+//   - updatedAt: timestamp (required)
+//
+// Collection: classes/{classId}
+//   - className: string (required, 1..80)
+//   - schoolName: string (optional, 0..120)
+//   - grade: string (optional, 0..30)
+//   - classCode: string (required, 4..10 uppercase A-Z0-9)
+//   - teacherId: string (required, == auth.uid, immutable)
+//   - teacherName: string (optional, 0..80)
+//   - roster: list<string> (required, <= 80 items)
+//   - groups: list<string> (required, <= 24 items)
+//   - allowFreeName: bool (required)
+//   - active: bool (required)
+//   - createdAt: timestamp (optional)
+//   - updatedAt: timestamp (required)
+//
+// Collection: classCodes/{code}
+//   - code: string (required, == path code, 4..10 uppercase A-Z0-9)
+//   - classId: string (required, 1..80, immutable on update)
+//   - className: string (required, 1..80)
+//   - schoolName: string (optional, 0..120)
+//   - teacherId: string (required, == auth.uid, immutable)
+//   - teacherName: string (optional, 0..80)
+//   - active: bool (required)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: classes/{classId}/results/{resultId}
+//   - appId: string (required, 'toanhocvuilop1' | 'nhaduhanhvutru')
+//   - appName: string (required, 1..100)
+//   - classId: string (required, == path classId)
+//   - className: string (required, 1..80)
+//   - teacherId: string (required, == parent class teacherId)
+//   - submitterUid: string (required, == request.auth.uid)
+//   - location: string (required, 'home' | 'class')
+//   - playMode: string (required, 'individual' | 'group')
+//   - studentName: string (required, 1..80)
+//   - groupName: string (optional, 0..80)
+//   - members: list<string> (optional, <= 15 items)
+//   - activityId: string (required, 1..40)
+//   - activityName: string (required, 1..120)
+//   - score: number (required, 0..maxScore)
+//   - maxScore: number (required, 1..700)
+//   - percent: number (required, 0..100)
+//   - stars: number (required, 0..50)
+//   - correctCount: number (required, 0..200)
+//   - totalCount: number (required, 1..200)
+//   - wrongAttempts: number (required, 0..500)
+//   - durationSec: number (required, 0..14400)
+//   - aiChecks: number (optional, 0..500)
+//   - rankLabel: string (optional, 0..100)
+//   - teamBreakdown: list<map> (optional, <= 8 items)
+//   - details: list<map> (optional, <= 60 items)
+//   - sessionTag: string (optional, 0..80)
+//   - submittedAt: timestamp (required, == request.time)
+//   - clientTimeIso: string (optional, 0..40)
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helper Functions ----------
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isTeacherAccount() {
+      return isAuthenticated()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || validString(data[field], minLen, maxLen);
+    }
+
+    function validNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function classPath(classId) {
+      return /databases/$(database)/documents/classes/$(classId);
+    }
+
+    function classExists(classId) {
+      return exists(classPath(classId));
+    }
+
+    function classDoc(classId) {
+      return get(classPath(classId)).data;
+    }
+
+    function isClassOwner(classId) {
+      return isTeacherAccount()
+        && classExists(classId)
+        && classDoc(classId).teacherId == request.auth.uid;
+    }
+
+    // ---------- Validators ----------
+    function isValidTeacher(data, uid) {
+      return hasOnlyAllowedFields(data, ['uid', 'email', 'displayName', 'schoolName', 'role', 'createdAt', 'updatedAt'])
+        && hasRequiredFields(data, ['uid', 'email', 'displayName', 'role', 'updatedAt'])
+        && data.uid == uid
+        && data.role == 'teacher'
+        && validString(data.email, 3, 200)
+        && validString(data.displayName, 1, 100)
+        && validOptionalString(data, 'schoolName', 0, 120)
+        && data.updatedAt is timestamp
+        && (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidClass(data) {
+      return hasOnlyAllowedFields(data, [
+          'className', 'schoolName', 'grade', 'classCode', 'teacherId',
+          'teacherName', 'roster', 'groups', 'allowFreeName', 'active',
+          'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'className', 'classCode', 'teacherId', 'roster', 'groups',
+          'allowFreeName', 'active', 'updatedAt'
+        ])
+        && validString(data.className, 1, 80)
+        && validOptionalString(data, 'schoolName', 0, 120)
+        && validOptionalString(data, 'grade', 0, 30)
+        && validString(data.classCode, 4, 10)
+        && data.classCode.matches('^[A-Z0-9]{4,10}$')
+        && validString(data.teacherId, 1, 128)
+        && validOptionalString(data, 'teacherName', 0, 80)
+        && data.roster is list && data.roster.size() <= 80
+        && data.groups is list && data.groups.size() <= 24
+        && data.allowFreeName is bool
+        && data.active is bool
+        && data.updatedAt is timestamp
+        && (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidClassCode(data, code) {
+      return code.matches('^[A-Z0-9]{4,10}$')
+        && hasOnlyAllowedFields(data, [
+          'code', 'classId', 'className', 'schoolName',
+          'teacherId', 'teacherName', 'active', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'code', 'classId', 'className', 'teacherId', 'active', 'updatedAt'
+        ])
+        && data.code == code
+        && validString(data.classId, 1, 80)
+        && validString(data.className, 1, 80)
+        && validOptionalString(data, 'schoolName', 0, 120)
+        && validString(data.teacherId, 1, 128)
+        && validOptionalString(data, 'teacherName', 0, 80)
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResult(data, classId) {
+      return hasOnlyAllowedFields(data, [
+          'appId', 'appName', 'classId', 'className', 'teacherId', 'submitterUid',
+          'location', 'playMode', 'studentName', 'groupName', 'members',
+          'activityId', 'activityName', 'score', 'maxScore', 'percent', 'stars',
+          'correctCount', 'totalCount', 'wrongAttempts', 'durationSec', 'aiChecks',
+          'rankLabel', 'teamBreakdown', 'details', 'sessionTag',
+          'submittedAt', 'clientTimeIso'
+        ])
+        && hasRequiredFields(data, [
+          'appId', 'appName', 'classId', 'className', 'teacherId', 'submitterUid',
+          'location', 'playMode', 'studentName', 'activityId', 'activityName',
+          'score', 'maxScore', 'percent', 'stars', 'correctCount', 'totalCount',
+          'wrongAttempts', 'durationSec', 'submittedAt'
+        ])
+        && data.appId in ['toanhocvuilop1', 'nhaduhanhvutru']
+        && validString(data.appName, 1, 100)
+        && data.classId == classId
+        && validString(data.className, 1, 80)
+        && data.submitterUid == request.auth.uid
+        && data.location in ['home', 'class']
+        && data.playMode in ['individual', 'group']
+        && validString(data.studentName, 1, 80)
+        && validOptionalString(data, 'groupName', 0, 80)
+        && (!('members' in data) || (data.members is list && data.members.size() <= 15))
+        && validString(data.activityId, 1, 40)
+        && validString(data.activityName, 1, 120)
+        && validNumberRange(data.maxScore, 1, 700)
+        && validNumberRange(data.score, 0, data.maxScore)
+        && validNumberRange(data.percent, 0, 100)
+        && validNumberRange(data.stars, 0, 50)
+        && validNumberRange(data.totalCount, 1, 200)
+        && validNumberRange(data.correctCount, 0, 200)
+        && validNumberRange(data.wrongAttempts, 0, 500)
+        && validNumberRange(data.durationSec, 0, 14400)
+        && (!('aiChecks' in data) || validNumberRange(data.aiChecks, 0, 500))
+        && validOptionalString(data, 'rankLabel', 0, 100)
+        && (!('teamBreakdown' in data) || (data.teamBreakdown is list && data.teamBreakdown.size() <= 8))
+        && (!('details' in data) || (data.details is list && data.details.size() <= 60))
+        && validOptionalString(data, 'sessionTag', 0, 80)
+        && data.submittedAt == request.time
+        && validOptionalString(data, 'clientTimeIso', 0, 40);
+    }
+
+    // ---------- Hồ sơ Giáo viên ----------
+    match /teachers/{uid} {
+      allow get: if isTeacherAccount() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isTeacherAccount()
+        && request.auth.uid == uid
+        && isValidTeacher(request.resource.data, uid);
+      allow update: if isTeacherAccount()
+        && request.auth.uid == uid
+        && isValidTeacher(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+    }
+
+    // ---------- Mã lớp 6 ký tự (chỉ get khi biết mã, cấm list) ----------
+    match /classCodes/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isTeacherAccount()
+        && isValidClassCode(request.resource.data, code)
+        && request.resource.data.teacherId == request.auth.uid
+        && isClassOwner(request.resource.data.classId);
+      allow update: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid
+        && isValidClassCode(request.resource.data, code)
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.classId == resource.data.classId;
+      allow delete: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid;
+    }
+
+    // ---------- Lớp học & Danh sách tên HS/Nhóm ----------
+    match /classes/{classId} {
+      // HS cần get đúng classId (lấy từ classCodes/{code} hoặc link mời lớp) để chọn tên
+      allow get: if isAuthenticated();
+      // Chỉ GV xem danh sách các lớp của chính mình (where teacherId == uid)
+      allow list: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid;
+      allow create: if isTeacherAccount()
+        && isValidClass(request.resource.data)
+        && request.resource.data.teacherId == request.auth.uid;
+      allow update: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid
+        && isValidClass(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid;
+
+      // ---------- Kết quả học tập (Ở nhà / Tại lớp · Cá nhân / Nhóm) ----------
+      match /results/{resultId} {
+        allow get: if isAuthenticated()
+          && (resource.data.submitterUid == request.auth.uid
+              || isClassOwner(classId));
+        // GV list toàn bộ lớp (orderBy submittedAt desc — không cần Composite Index);
+        // HS chỉ list được đúng bài do chính thiết bị/UID mình nộp.
+        allow list: if isClassOwner(classId)
+          || (isAuthenticated() && resource.data.submitterUid == request.auth.uid);
+        allow create: if isAuthenticated()
+          && classExists(classId)
+          && classDoc(classId).active == true
+          && request.resource.data.teacherId == classDoc(classId).teacherId
+          && isValidResult(request.resource.data, classId);
+        // Chống HS tự sửa điểm sau khi nộp
+        allow update: if false;
+        // Chỉ GV chủ lớp được xóa bản ghi (ví dụ dọn bài test)
+        allow delete: if isClassOwner(classId);
+      }
+    }
+
+    // ---------- Mặc định chặn toàn bộ truy cập ngoài phạm vi ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
