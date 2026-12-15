@@ -20,6 +20,11 @@
   const STORAGE_PROFILE_PREFIX = "gvai_toan1_profile_v1_";
   const STORAGE_LOCAL_RESULTS = "gvai_toan1_local_results_v1";
   const STORAGE_QUEUE = "gvai_toan1_pending_queue_v1";
+  const STORAGE_PIN_HASH = "gvai_toan1_teacher_pin_hash_v1";
+  const SESSION_TEACHER_UNLOCK = "gvai_toan1_teacher_pin_unlocked_v1";
+  const SESSION_STUDENT_INVITE = "gvai_toan1_student_invite_v1";
+  const DEFAULT_TEACHER_PIN = "2026";
+  const PIN_SALT = "gvai_toan1_pin_salt_v1::";
 
   const DEFAULT_GROUPS = ["Tổ 1", "Tổ 2", "Tổ 3", "Tổ 4"];
 
@@ -722,6 +727,52 @@ service cloud.firestore {
     return "\uFEFF" + lines.join("\r\n");
   }
 
+  function isTeacherUrlIntent(href) {
+    const str = String(href || "");
+    return /[?&](?:gv=1|role=teacher)(?:&|#|$)/i.test(str) || /#teacher(?:$|&|\?)/i.test(str);
+  }
+
+  function buildTeacherPortalUrl(baseUrl) {
+    const cleanBase = String(baseUrl || "").split("#")[0].split("?")[0];
+    return `${cleanBase}?gv=1`;
+  }
+
+  function hashPinFallback(pin) {
+    // Deterministic 64-bit FNV-1a double hash (chỉ làm fallback khi crypto.subtle không có trên file://)
+    const str = PIN_SALT + String(pin || "").trim();
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= (ch + i);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return "fnv_" + (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+  }
+
+  async function hashTeacherPin(pin) {
+    const clean = String(pin || "").trim();
+    if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+      try {
+        const bytes = new TextEncoder().encode(PIN_SALT + clean);
+        const buf = await crypto.subtle.digest("SHA-256", bytes);
+        return "sha256_" + Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      } catch (_) {}
+    }
+    return hashPinFallback(clean);
+  }
+
+  function canAccessTeacherDashboard({ hasFirebase, firebaseTeacherVerified, pinUnlocked, requestedTab }) {
+    if (hasFirebase) {
+      if (firebaseTeacherVerified) return true;
+      // Chỉ cho phép mở bằng PIN khi chưa đăng nhập Firebase để sửa cấu hình Firebase bị sai
+      return !!(pinUnlocked && requestedTab === "firebase");
+    }
+    return !!pinUnlocked;
+  }
+
   // Cho phép Node unit test kiểm tra các pure helper mà không cần DOM
   const PURE_EXPORTS = {
     parseFirebaseConfigInput,
@@ -732,6 +783,10 @@ service cloud.firestore {
     generateClassCode,
     buildInviteUrl,
     parseInviteFromLocation,
+    isTeacherUrlIntent,
+    buildTeacherPortalUrl,
+    hashTeacherPin,
+    canAccessTeacherDashboard,
     sanitizeResultRecord,
     computeAnalytics,
     buildCsvExport,
@@ -752,7 +807,9 @@ service cloud.firestore {
     appName: "Nhà Du Hành Vũ Trụ – Toán Lớp 1",
     schoolDefault: "Trường Tiểu học Lý Thường Kiệt",
     activities: [],
-    onProfileChange: null
+    logoSelector: "",
+    onProfileChange: null,
+    onRoleChange: null
   };
 
   let FB = {
@@ -762,9 +819,86 @@ service cloud.firestore {
     db: null,
     configKey: "",
     teacherUser: null,
+    teacherRoleVerified: false,
     unsubAuth: null,
     unsubResults: null
   };
+
+  let LAST_DASH_OPTS = null;
+  let SECRET_TRIGGERS_BOUND = false;
+
+  function isPinSessionUnlocked() {
+    try { return sessionStorage.getItem(SESSION_TEACHER_UNLOCK) === "1"; } catch (_) { return false; }
+  }
+  function setPinSessionUnlocked(val) {
+    try {
+      if (val) sessionStorage.setItem(SESSION_TEACHER_UNLOCK, "1");
+      else sessionStorage.removeItem(SESSION_TEACHER_UNLOCK);
+    } catch (_) {}
+  }
+  function isStudentInviteSession() {
+    try { return sessionStorage.getItem(SESSION_STUDENT_INVITE) === "1"; } catch (_) { return false; }
+  }
+  function setStudentInviteSession(val) {
+    try {
+      if (val) sessionStorage.setItem(SESSION_STUDENT_INVITE, "1");
+      else sessionStorage.removeItem(SESSION_STUDENT_INVITE);
+    } catch (_) {}
+  }
+
+  async function verifyTeacherPin(pinInput) {
+    const clean = String(pinInput || "").trim();
+    if (!clean) return false;
+    let stored = "";
+    try { stored = localStorage.getItem(STORAGE_PIN_HASH) || ""; } catch (_) {}
+    if (!stored) {
+      // Lần đầu chưa đổi PIN: so khớp với PIN mặc định 2026
+      const defHash = await hashTeacherPin(DEFAULT_TEACHER_PIN);
+      const inpHash = await hashTeacherPin(clean);
+      return inpHash === defHash;
+    }
+    if (stored.startsWith("fnv_")) {
+      return hashPinFallback(clean) === stored;
+    }
+    const inpHash = await hashTeacherPin(clean);
+    return inpHash === stored;
+  }
+
+  async function updateTeacherPin(newPin) {
+    const clean = String(newPin || "").trim();
+    if (clean.length < 4 || clean.length > 16) {
+      throw new Error("Mã PIN Giáo viên cần dài từ 4 đến 16 ký tự.");
+    }
+    const h = await hashTeacherPin(clean);
+    try { localStorage.setItem(STORAGE_PIN_HASH, h); } catch (_) {}
+    return true;
+  }
+
+  function isTeacherRoleActive() {
+    const hasFb = !!getFirebaseConfig();
+    if (hasFb) {
+      return !!(isTeacherSignedIn() && FB.teacherRoleVerified);
+    }
+    return isPinSessionUnlocked();
+  }
+
+  function applyRoleVisibility() {
+    if (typeof document === "undefined" || !document.body) return;
+    const active = isTeacherRoleActive();
+    document.body.classList.toggle("cs-role-teacher", active);
+    document.body.classList.toggle("cs-student-invite", !active && isStudentInviteSession());
+    if (!active) {
+      const ov = document.getElementById("csDashOv");
+      if (ov && !ov.classList.contains("cs-hidden")) {
+        // Chỉ cho giữ mở nếu đang ở chế độ PIN sửa Firebase config
+        const allowCfgFix = !!getFirebaseConfig() && isPinSessionUnlocked() && DASH_STATE.tab === "firebase";
+        if (!allowCfgFix) closeTeacherDashboard();
+      }
+    }
+    if (typeof APP_META.onRoleChange === "function") {
+      try { APP_META.onRoleChange(active); } catch (_) {}
+    }
+  }
 
   let DASH_STATE = {
     tab: "stats",
@@ -918,12 +1052,24 @@ service cloud.firestore {
     FB.configKey = cfgKey;
 
     if (!FB.unsubAuth) {
-      FB.unsubAuth = authMod.onAuthStateChanged(FB.auth, (user) => {
+      FB.unsubAuth = authMod.onAuthStateChanged(FB.auth, async (user) => {
         if (user && !user.isAnonymous) {
           FB.teacherUser = user;
+          FB.teacherRoleVerified = true;
+          try {
+            const { doc, getDoc } = fsMod;
+            const snap = await getDoc(doc(FB.db, "teachers", user.uid));
+            if (snap.exists() && snap.data().role && snap.data().role !== "teacher") {
+              FB.teacherRoleVerified = false;
+            }
+          } catch (_) {
+            // Giữ xác thực theo provider không phải anonymous nếu mạng tạm chậm
+          }
         } else {
           FB.teacherUser = null;
+          FB.teacherRoleVerified = false;
         }
+        applyRoleVisibility();
         const dashEl = document.getElementById("csDashOv");
         if (dashEl && !dashEl.classList.contains("cs-hidden")) {
           refreshDashboardHeader();
@@ -1317,6 +1463,19 @@ service cloud.firestore {
     style.id = "cs-sync-styles";
     style.textContent = `
 .cs-hidden{display:none!important}
+/* CHỈ VAI TRÒ GIÁO VIÊN MỚI HIỆN CÁC NÚT & TRUNG TÂM GIÁO VIÊN */
+body:not(.cs-role-teacher) .cs-teacher-only{display:none!important}
+body.cs-role-teacher .cs-gate-trigger{display:none!important}
+body.cs-student-invite .cs-gate-trigger{display:none!important}
+.cs-gate-trigger{
+  position:fixed;bottom:10px;right:12px;z-index:160;
+  border:1.5px solid rgba(148,163,184,.45);border-radius:999px;
+  background:rgba(15,23,42,.55);backdrop-filter:blur(6px);
+  color:rgba(226,232,240,.82);padding:5px 10px;font-size:11.5px;font-weight:700;
+  cursor:pointer;opacity:.58;transition:all .18s;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.cs-gate-trigger:hover{opacity:1;background:rgba(15,23,42,.9);border-color:#fde047;color:#fef08a}
 .cs-ov{
   position:fixed;inset:0;z-index:1200;
   background:rgba(15,23,42,.74);backdrop-filter:blur(7px);
@@ -1524,6 +1683,22 @@ service cloud.firestore {
       `;
       document.body.appendChild(ov);
     }
+    if (!document.getElementById("csGateOv")) {
+      const ov = document.createElement("div");
+      ov.id = "csGateOv";
+      ov.className = "cs-ov cs-hidden";
+      ov.innerHTML = `
+        <div class="cs-modal cs-sm" role="dialog" aria-modal="true" aria-label="Xác thực vai trò Giáo viên">
+          <div class="cs-head">
+            <div class="cs-head-title">🔐 Cổng Xác Thực Vai Trò Giáo Viên</div>
+            <button class="cs-close" id="csCloseGate" title="Đóng">✕</button>
+          </div>
+          <div class="cs-body" id="csGateBody"></div>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      document.getElementById("csCloseGate").onclick = () => ov.classList.add("cs-hidden");
+    }
     if (!document.getElementById("csDashOv")) {
       const ov = document.createElement("div");
       ov.id = "csDashOv";
@@ -1534,6 +1709,7 @@ service cloud.firestore {
             <div class="cs-head-title" id="csDashHeadTitle">📊 TRUNG TÂM GIÁO VIÊN — THỐNG KÊ &amp; QUẢN LÝ LỚP</div>
             <div class="cs-row" style="gap:6px">
               <span id="csDashAuthBadge" style="font-size:12px;font-weight:700;background:rgba(255,255,255,.16);padding:4px 10px;border-radius:999px"></span>
+              <button class="cs-btn sm danger" id="csSwitchStudentBtn" title="Đăng xuất vai trò Giáo viên và ẩn Trung tâm Giáo viên" style="min-height:34px">🔒 Về chế độ HS</button>
               <button class="cs-close" id="csCloseDash" title="Đóng">✕</button>
             </div>
           </div>
@@ -1543,6 +1719,7 @@ service cloud.firestore {
       `;
       document.body.appendChild(ov);
       document.getElementById("csCloseDash").onclick = closeTeacherDashboard;
+      document.getElementById("csSwitchStudentBtn").onclick = logoutTeacherRole;
     }
   }
 
@@ -1583,7 +1760,7 @@ service cloud.firestore {
               <div style="font-size:12px;color:#475569;margin-top:2px">
                 ${connectedClass
                   ? `${roster.length ? `Có sẵn danh sách ${roster.length} học sinh — em bấm chọn tên hoặc gõ trực tiếp bên dưới.` : "Lớp chưa nhập danh sách — em gõ trực tiếp tên của mình bên dưới."}`
-                  : (hasCfg ? "Nhập Mã lớp 6 ký tự cô giáo gửi (hoặc bỏ trống nếu chỉ chơi thử trên máy này)." : "Chưa cài đặt Firebase (GV bấm 'Giáo viên & Thống kê' để nối Firebase; hiện vẫn chơi & lưu điểm trên máy này).")}
+                  : (hasCfg ? "Nhập Mã lớp 6 ký tự cô giáo gửi (hoặc bỏ trống nếu chỉ luyện tập trên máy này)." : "Đang ở chế độ luyện tập trên máy này — em chọn nơi học và nhập tên để bắt đầu nhé!")}
               </div>
             </div>
             ${connectedClass ? `<button class="cs-btn sm" id="csLeaveClass">Đổi lớp</button>` : ""}
@@ -1802,6 +1979,166 @@ service cloud.firestore {
     render();
   }
 
+  // ==================== CỔNG XÁC THỰC VAI TRÒ GIÁO VIÊN (#csGateOv) ====================
+  async function logoutTeacherRole() {
+    try {
+      if (FB.auth && isTeacherSignedIn()) {
+        await FB.sdk.authMod.signOut(FB.auth);
+      }
+    } catch (_) {}
+    FB.teacherUser = null;
+    FB.teacherRoleVerified = false;
+    setPinSessionUnlocked(false);
+    DASH_STATE.classes = [];
+    DASH_STATE.cloudResults = [];
+    DASH_STATE.source = "local";
+    closeTeacherDashboard();
+    applyRoleVisibility();
+    toast("🔒 Đã thoát vai trò Giáo viên và ẩn Trung tâm Giáo viên.");
+  }
+
+  function openTeacherAuthGate(pendingDashOpts) {
+    ensureModalsDom();
+    if (pendingDashOpts) LAST_DASH_OPTS = pendingDashOpts;
+    const ov = document.getElementById("csGateOv");
+    const body = document.getElementById("csGateBody");
+    const hasCfg = !!getFirebaseConfig();
+    ov.classList.remove("cs-hidden");
+
+    if (hasCfg) {
+      body.innerHTML = `
+        <div class="cs-card blue">
+          <strong style="font-size:15.5px;color:#0369a1">👩‍🏫 Đăng nhập Tài khoản Giáo viên</strong>
+          <p style="font-size:13px;color:#475569">Khu vực <b>TRUNG TÂM GIÁO VIÊN — THỐNG KÊ &amp; QUẢN LÝ LỚP</b> chỉ hiển thị sau khi xác thực đúng tài khoản Giáo viên. Học sinh vui lòng bấm nút <b>✕</b> để quay lại chơi bài nhé!</p>
+          <button class="cs-btn primary" id="csGateGoogle" style="width:100%">🇬 Đăng nhập Giáo viên bằng Google (Gmail)</button>
+          <div style="text-align:center;font-size:12px;color:#64748b;font-weight:700">— HOẶC EMAIL &amp; MẬT KHẨU GIÁO VIÊN —</div>
+          <div>
+            <label class="cs-lbl">Email Giáo viên</label>
+            <input class="cs-inp" id="csGateEmail" type="email" placeholder="co.giaovien@gmail.com">
+          </div>
+          <div>
+            <label class="cs-lbl">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <input class="cs-inp" id="csGatePass" type="password" placeholder="••••••">
+          </div>
+          <div>
+            <label class="cs-lbl">Tên hiển thị của thầy/cô (nếu đăng ký lần đầu)</label>
+            <input class="cs-inp" id="csGateName" placeholder="Ví dụ: Cô Trà My">
+          </div>
+          <div class="cs-row">
+            <button class="cs-btn success" id="csGateSignIn" style="flex:1">🔓 Đăng nhập GV</button>
+            <button class="cs-btn purple" id="csGateRegister" style="flex:1">✨ Đăng ký GV mới</button>
+          </div>
+          <div id="csGateErr" style="font-size:13px;font-weight:700;color:#dc2626"></div>
+        </div>
+
+        <details style="font-size:12.5px;color:#475569;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:9px 12px">
+          <summary style="cursor:pointer;font-weight:700">🛠️ Dành cho GV: Mở nhanh tab sửa cấu hình Firebase bằng Mã PIN</summary>
+          <div class="cs-row" style="margin-top:8px">
+            <input class="cs-inp" id="csGateFixPin" type="password" placeholder="Nhập Mã PIN Giáo viên" style="max-width:220px">
+            <button class="cs-btn sm amber" id="csGateFixBtn">Mở Cài đặt Firebase</button>
+          </div>
+          <div id="csGateFixErr" style="font-size:12px;font-weight:700;color:#dc2626;margin-top:4px"></div>
+        </details>
+      `;
+
+      const errEl = body.querySelector("#csGateErr");
+      async function afterFirebaseTeacherLogin(user, displayName) {
+        await ensureTeacherProfileDoc(user, displayName);
+        FB.teacherUser = user;
+        FB.teacherRoleVerified = true;
+        applyRoleVisibility();
+        ov.classList.add("cs-hidden");
+        toast("✅ Đã xác thực vai trò Giáo viên!");
+        openTeacherDashboard(LAST_DASH_OPTS || { defaultTab: "stats" });
+      }
+
+      body.querySelector("#csGateGoogle").onclick = async () => {
+        errEl.textContent = "";
+        try {
+          const fb = await ensureFirebase();
+          const provider = new fb.sdk.authMod.GoogleAuthProvider();
+          const cred = await fb.sdk.authMod.signInWithPopup(fb.auth, provider);
+          await afterFirebaseTeacherLogin(cred.user);
+        } catch (e) {
+          errEl.textContent = friendlyFirebaseErr(e);
+        }
+      };
+      body.querySelector("#csGateSignIn").onclick = async () => {
+        errEl.textContent = "";
+        const email = body.querySelector("#csGateEmail").value.trim();
+        const pass = body.querySelector("#csGatePass").value;
+        if (!email || !pass) { errEl.textContent = "Vui lòng nhập đầy đủ Email và Mật khẩu."; return; }
+        try {
+          const fb = await ensureFirebase();
+          const cred = await fb.sdk.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
+          await afterFirebaseTeacherLogin(cred.user);
+        } catch (e) {
+          errEl.textContent = friendlyFirebaseErr(e);
+        }
+      };
+      body.querySelector("#csGateRegister").onclick = async () => {
+        errEl.textContent = "";
+        const email = body.querySelector("#csGateEmail").value.trim();
+        const pass = body.querySelector("#csGatePass").value;
+        const nm = body.querySelector("#csGateName").value.trim();
+        if (!email || pass.length < 6) { errEl.textContent = "Nhập Email hợp lệ và mật khẩu từ 6 ký tự trở lên."; return; }
+        try {
+          const fb = await ensureFirebase();
+          const cred = await fb.sdk.authMod.createUserWithEmailAndPassword(fb.auth, email, pass);
+          if (nm && fb.sdk.authMod.updateProfile) {
+            await fb.sdk.authMod.updateProfile(cred.user, { displayName: nm }).catch(() => {});
+          }
+          await afterFirebaseTeacherLogin(cred.user, nm || email.split("@")[0]);
+        } catch (e) {
+          errEl.textContent = friendlyFirebaseErr(e);
+        }
+      };
+      body.querySelector("#csGateFixBtn").onclick = async () => {
+        const pin = body.querySelector("#csGateFixPin").value;
+        const fixErr = body.querySelector("#csGateFixErr");
+        if (await verifyTeacherPin(pin)) {
+          setPinSessionUnlocked(true);
+          ov.classList.add("cs-hidden");
+          openTeacherDashboard(Object.assign({}, LAST_DASH_OPTS || {}, { defaultTab: "firebase" }));
+        } else {
+          fixErr.textContent = "❌ Mã PIN Giáo viên chưa đúng.";
+        }
+      };
+    } else {
+      body.innerHTML = `
+        <div class="cs-card amber">
+          <strong style="font-size:15.5px;color:#b45309">🔑 Nhập Mã PIN Giáo Viên để mở Trung tâm Giáo viên</strong>
+          <p style="font-size:13px;color:#334155">Khu vực này được khóa để học sinh không bấm nhầm. Sau khi vào trong, thầy/cô có thể gắn <b>Firebase Firestore</b> (để đăng nhập bằng Gmail/Mật khẩu) và đổi Mã PIN riêng của mình.</p>
+          <div>
+            <label class="cs-lbl" for="csGatePinInp">Mã PIN Giáo viên</label>
+            <input class="cs-inp" id="csGatePinInp" type="password" placeholder="Nhập Mã PIN (mặc định lần đầu: 2026)" autocomplete="off">
+          </div>
+          <div class="cs-row" style="justify-content:space-between">
+            <span id="csGatePinErr" style="font-size:13px;font-weight:700;color:#dc2626"></span>
+            <button class="cs-btn success" id="csGatePinSubmit">🔓 Xác thực Vai trò Giáo viên</button>
+          </div>
+        </div>
+      `;
+      const pinInp = body.querySelector("#csGatePinInp");
+      const pinErr = body.querySelector("#csGatePinErr");
+      const doUnlock = async () => {
+        pinErr.textContent = "";
+        if (await verifyTeacherPin(pinInp.value)) {
+          setPinSessionUnlocked(true);
+          applyRoleVisibility();
+          ov.classList.add("cs-hidden");
+          toast("✅ Đã mở vai trò Giáo viên!");
+          openTeacherDashboard(LAST_DASH_OPTS || { defaultTab: "firebase" });
+        } else {
+          pinErr.textContent = "❌ Mã PIN Giáo viên chưa đúng! (Mặc định lần đầu: 2026)";
+        }
+      };
+      body.querySelector("#csGatePinSubmit").onclick = doUnlock;
+      pinInp.onkeydown = (e) => { if (e.key === "Enter") doUnlock(); };
+      setTimeout(() => pinInp.focus(), 60);
+    }
+  }
+
   // ==================== MODAL 2: TRUNG TÂM GIÁO VIÊN & THỐNG KÊ ====================
   function closeTeacherDashboard() {
     if (FB.unsubResults) { try { FB.unsubResults(); } catch (_) {} FB.unsubResults = null; }
@@ -1813,25 +2150,48 @@ service cloud.firestore {
     const b = document.getElementById("csDashAuthBadge");
     if (!b) return;
     if (!getFirebaseConfig()) {
-      b.textContent = "🟡 Chưa cài Firebase (chế độ máy này)";
+      b.textContent = "👩‍🏫 Vai trò GV (chế độ máy này)";
     } else if (isTeacherSignedIn()) {
       b.textContent = `🟢 GV: ${FB.auth.currentUser.displayName || FB.auth.currentUser.email}`;
     } else {
-      b.textContent = "🔵 Đã nối Firebase · Chưa đăng nhập GV";
+      b.textContent = "🛠️ Chế độ sửa cấu hình Firebase";
     }
   }
 
   async function openTeacherDashboard(opts) {
     ensureModalsDom();
     const o = opts || {};
+    LAST_DASH_OPTS = o;
+    const requestedTab = o.defaultTab || DASH_STATE.tab || "stats";
+    const hasCfg = !!getFirebaseConfig();
+
+    if (hasCfg && !FB.auth) {
+      try { await ensureFirebase(); } catch (_) {}
+    }
+
+    const allowed = canAccessTeacherDashboard({
+      hasFirebase: hasCfg,
+      firebaseTeacherVerified: !!(isTeacherSignedIn() && FB.teacherRoleVerified),
+      pinUnlocked: isPinSessionUnlocked(),
+      requestedTab
+    });
+
+    if (!allowed) {
+      openTeacherAuthGate(o);
+      return false;
+    }
+
     DASH_STATE.extraTab = o.extraTab || null;
     if (!DASH_STATE.filters.appId) DASH_STATE.filters.appId = APP_META.appId;
     if (o.defaultTab) DASH_STATE.tab = o.defaultTab;
+    if (hasCfg && !(isTeacherSignedIn() && FB.teacherRoleVerified)) {
+      DASH_STATE.tab = "firebase";
+    }
 
     const ov = document.getElementById("csDashOv");
     ov.classList.remove("cs-hidden");
 
-    if (getFirebaseConfig()) {
+    if (hasCfg) {
       try {
         await ensureFirebase();
         if (isTeacherSignedIn()) {
@@ -1853,15 +2213,19 @@ service cloud.firestore {
     refreshDashboardHeader();
     renderDashTabs();
     renderDashBody();
+    return true;
   }
 
   function renderDashTabs() {
-    const tabs = [
-      { id: "stats", label: "📈 Thống kê & Bảng điểm" },
-      { id: "classes", label: "🏫 Lớp học & Link Zalo" },
-      { id: "firebase", label: "🔥 Cài đặt Firebase & Hướng dẫn" }
-    ];
-    if (DASH_STATE.extraTab) {
+    const hasCfg = !!getFirebaseConfig();
+    const fbTeacherOk = !!(isTeacherSignedIn() && FB.teacherRoleVerified);
+    const tabs = [];
+    if (!hasCfg || fbTeacherOk) {
+      tabs.push({ id: "stats", label: "📈 Thống kê & Bảng điểm" });
+      tabs.push({ id: "classes", label: "🏫 Lớp học & Link Zalo" });
+    }
+    tabs.push({ id: "firebase", label: "🔥 Cài đặt Firebase & Bảo mật GV" });
+    if ((!hasCfg || fbTeacherOk) && DASH_STATE.extraTab) {
       tabs.push({ id: "extra", label: DASH_STATE.extraTab.label || "⚙️ Tiện ích mở rộng" });
     }
     const bar = document.getElementById("csDashTabs");
@@ -2461,12 +2825,7 @@ service cloud.firestore {
     `;
 
     body.querySelector("#csSignOutBtn").onclick = async () => {
-      if (FB.auth) await FB.sdk.authMod.signOut(FB.auth);
-      DASH_STATE.classes = [];
-      DASH_STATE.cloudResults = [];
-      DASH_STATE.source = "local";
-      toast("Đã đăng xuất Giáo viên.");
-      renderDashBody();
+      await logoutTeacherRole();
     };
     body.querySelector("#csNewClsBtn").onclick = () => {
       DASH_STATE.editingClassId = "";
@@ -2506,13 +2865,15 @@ service cloud.firestore {
     });
     body.querySelectorAll("[data-copy-link]").forEach((b) => {
       b.onclick = () => {
+        const embedded = validateFirebaseConfig(global.APP_FIREBASE_CONFIG || null);
+        const sameAsEmbedded = !!(embedded && cfg && embedded.projectId === cfg.projectId && embedded.apiKey === cfg.apiKey);
         const url = buildInviteUrl(baseUrl, {
           classCode: b.dataset.copyLink,
           location: b.dataset.l,
           playMode: b.dataset.m,
-          firebaseConfig: cfg
+          firebaseConfig: sameAsEmbedded ? null : cfg
         });
-        copyText(url, "📲 Đã copy Link Mời Lớp! Dán gửi thẳng vào nhóm Zalo là HS dùng được ngay.");
+        copyText(url, "📲 Đã copy Link Mời Lớp siêu gọn! Dán gửi thẳng vào nhóm Zalo là HS dùng được ngay.");
       };
     });
 
@@ -2560,9 +2921,26 @@ service cloud.firestore {
           <button class="cs-btn success" id="csSaveFbCfg">💾 Lưu &amp; Kết nối Firebase</button>
           <button class="cs-btn primary" id="csTestFbCfg">🧪 Kiểm tra kết nối</button>
           <button class="cs-btn purple" id="csCopyRulesBtn">📋 Copy firestore.rules</button>
+          ${cfg && !isTeacherSignedIn() ? `<button class="cs-btn amber" id="csFbLoginNow">🔐 Đăng nhập GV Firebase ngay</button>` : ""}
           ${cfg ? `<button class="cs-btn danger" id="csClearFbCfg">🗑️ Ngắt kết nối</button>` : ""}
         </div>
         <div id="csFbTestMsg" style="font-size:13px;font-weight:700"></div>
+      </div>
+
+      <div class="cs-card purple">
+        <strong style="font-size:15px;color:#6d28d9">🔐 Bảo mật Vai trò Giáo viên &amp; Lối vào riêng cho Cô giáo</strong>
+        <div style="font-size:13px;color:#334155;line-height:1.5">
+          • <b>Học sinh không nhìn thấy</b> nút hay bảng Trung tâm Giáo viên (đặc biệt ẩn hoàn toàn khi HS mở Link Zalo cô gửi).<br>
+          • <b>3 cách mở Cổng Giáo viên:</b> Mở Link Cổng GV bên dưới · nhấn phím tắt <code>Ctrl + Shift + G</code> · hoặc bấm <b>5 lần liên tiếp vào Logo</b>.
+        </div>
+        <div class="cs-row">
+          <button class="cs-btn sm purple" id="csCopyTeacherUrlBtn">🔗 Copy Link Cổng Giáo Viên (?gv=1)</button>
+        </div>
+        <div class="cs-row" style="padding-top:4px;border-top:1px dashed #c4b5fd">
+          <input class="cs-inp" id="csNewPinInp" type="password" style="max-width:240px" placeholder="Đổi Mã PIN GV mới (4–16 ký tự)">
+          <button class="cs-btn sm success" id="csSavePinBtn">🔑 Lưu Mã PIN mới</button>
+          <span id="csPinMsg" style="font-size:12.5px;font-weight:700"></span>
+        </div>
       </div>
 
       <div class="cs-card">
@@ -2599,16 +2977,42 @@ service cloud.firestore {
         return;
       }
       saveFirebaseConfig(parsed);
-      toast(`✅ Đã lưu cấu hình Project ${parsed.projectId}!`);
+      applyRoleVisibility();
+      toast(`✅ Đã lưu cấu hình Project ${parsed.projectId}! Bấm "Đăng nhập Giáo viên" để mở đầy đủ Trung tâm Giáo viên.`);
+      renderDashTabs();
       renderFirebaseTab();
+      const loginNow = document.getElementById("csFbLoginNow");
+      if (loginNow) loginNow.classList.remove("cs-hidden");
     };
     body.querySelector("#csCopyRulesBtn").onclick = () => copyText(FIRESTORE_RULES_TEXT, "📋 Đã copy toàn bộ firestore.rules! Dán vào tab Rules của Firestore rồi bấm Publish.");
+    const fbLoginNow = body.querySelector("#csFbLoginNow");
+    if (fbLoginNow) {
+      fbLoginNow.onclick = () => {
+        closeTeacherDashboard();
+        openTeacherAuthGate(LAST_DASH_OPTS || { defaultTab: "classes" });
+      };
+    }
     const clrBtn = body.querySelector("#csClearFbCfg");
     if (clrBtn) clrBtn.onclick = () => {
       if (!confirm("Ngắt kết nối Firebase trên trình duyệt này?")) return;
       saveFirebaseConfig(null);
       toast("Đã xóa cấu hình Firebase cục bộ.");
       renderFirebaseTab();
+    };
+    body.querySelector("#csCopyTeacherUrlBtn").onclick = () => {
+      copyText(buildTeacherPortalUrl(window.location.href), "🔗 Đã copy Link Cổng Giáo Viên (?gv=1)! Cô hãy lưu bookmark hoặc ghim lên Zalo cá nhân nhé.");
+    };
+    body.querySelector("#csSavePinBtn").onclick = async () => {
+      const msg = body.querySelector("#csPinMsg");
+      try {
+        await updateTeacherPin(body.querySelector("#csNewPinInp").value);
+        body.querySelector("#csNewPinInp").value = "";
+        msg.style.color = "#15803d";
+        msg.textContent = "✅ Đã cập nhật Mã PIN Giáo viên mới (lưu mã hóa SHA-256)!";
+      } catch (e) {
+        msg.style.color = "#dc2626";
+        msg.textContent = "❌ " + (e.message || e);
+      }
     };
     body.querySelector("#csTestFbCfg").onclick = async () => {
       msgEl.style.color = "#0369a1";
@@ -2647,16 +3051,68 @@ service cloud.firestore {
     return msg;
   }
 
+  function bindSecretTeacherTriggers() {
+    if (SECRET_TRIGGERS_BOUND) return;
+    SECRET_TRIGGERS_BOUND = true;
+
+    // 1. Nút nhỏ kín đáo ở góc dưới bên phải (tự ẩn khi HS mở từ Link Zalo hoặc khi GV đã đăng nhập)
+    if (!document.getElementById("csTeacherGateTrigger")) {
+      const btn = document.createElement("button");
+      btn.id = "csTeacherGateTrigger";
+      btn.className = "cs-gate-trigger";
+      btn.title = "Đăng nhập Vai trò Giáo viên (Ctrl+Shift+G)";
+      btn.textContent = "🔐 GV";
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof APP_META.onOpenTeacher === "function") APP_META.onOpenTeacher();
+        else openTeacherDashboard({ defaultTab: "stats" });
+      };
+      document.body.appendChild(btn);
+    }
+
+    // 2. Phím tắt Ctrl + Shift + G
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === "G" || e.key === "g")) {
+        e.preventDefault();
+        if (typeof APP_META.onOpenTeacher === "function") APP_META.onOpenTeacher();
+        else openTeacherDashboard({ defaultTab: "stats" });
+      }
+    });
+
+    // 3. Chạm / bấm 5 lần liên tiếp vào Logo trong 2.5 giây
+    if (APP_META.logoSelector) {
+      let taps = 0;
+      let timer = null;
+      document.querySelectorAll(APP_META.logoSelector).forEach((el) => {
+        el.addEventListener("click", () => {
+          taps++;
+          clearTimeout(timer);
+          if (taps >= 5) {
+            taps = 0;
+            if (typeof APP_META.onOpenTeacher === "function") APP_META.onOpenTeacher();
+            else openTeacherDashboard({ defaultTab: "stats" });
+          } else {
+            timer = setTimeout(() => { taps = 0; }, 2500);
+          }
+        });
+      });
+    }
+  }
+
   // ==================== KHỞI TẠO & XỬ LÝ LINK MỜI TỰ ĐỘNG ====================
   async function init(options) {
     APP_META = Object.assign(APP_META, options || {});
     DASH_STATE.filters.appId = APP_META.appId;
     loadProfile();
     injectStyles();
+    bindSecretTeacherTriggers();
 
     // Kiểm tra xem có mở từ Link Mời Lớp (#join=...) không
     const invite = parseInviteFromLocation(window.location.href);
+    const teacherIntent = isTeacherUrlIntent(window.location.href);
+
     if (invite) {
+      setStudentInviteSession(true);
       if (invite.firebaseConfig) {
         saveFirebaseConfig(invite.firebaseConfig);
       }
@@ -2676,6 +3132,23 @@ service cloud.firestore {
       // Âm thầm làm mới danh sách lớp & đẩy hàng đợi bài cũ nếu có mạng
       joinClassByCode(PROFILE.classCode).catch(() => {});
       flushPendingQueue().catch(() => {});
+    }
+
+    // Nếu đã có Firebase, khởi động lắng nghe Auth để khôi phục phiên Giáo viên (nếu GV đã đăng nhập trước đó)
+    if (getFirebaseConfig()) {
+      ensureFirebase().catch(() => {});
+    }
+
+    applyRoleVisibility();
+
+    // Nếu mở đúng Link Cổng Giáo Viên (?gv=1 hoặc #teacher) -> tự mở cổng xác thực/bảng GV
+    if (teacherIntent) {
+      setStudentInviteSession(false);
+      applyRoleVisibility();
+      setTimeout(() => {
+        if (typeof APP_META.onOpenTeacher === "function") APP_META.onOpenTeacher();
+        else openTeacherDashboard({ defaultTab: "stats" });
+      }, 250);
     }
 
     window.addEventListener("online", () => {
@@ -2706,7 +3179,7 @@ service cloud.firestore {
       return `<div class="cs-sync-banner ok"><span>✅ Đã gửi điểm thành công về Bảng Thống Kê của Giáo viên (${esc(PROFILE.className)})!</span><span style="font-size:12px">${esc(getProfileLabel())}</span></div>`;
     }
     if (syncResult.reason === "no_firebase") {
-      return `<div class="cs-sync-banner local"><span>💾 Đã lưu kết quả trên máy này. (Giáo viên bấm “📊 Giáo viên &amp; Thống kê → 🔥 Cài đặt Firebase” để thu điểm online từ nhà!)</span></div>`;
+      return `<div class="cs-sync-banner local"><span>💾 Đã lưu kết quả thành công trên máy này!</span><span style="font-size:12px">${esc(getProfileLabel())}</span></div>`;
     }
     if (syncResult.reason === "no_class") {
       return `<div class="cs-sync-banner local"><span>💾 Đã lưu trên máy này. Nhập <b>Mã lớp</b> của cô giáo (hoặc mở Link Zalo cô gửi) để gửi điểm trực tiếp về bảng thống kê lớp!</span></div>`;
@@ -2721,6 +3194,9 @@ service cloud.firestore {
     saveProfile,
     getProfileLabel,
     hasFirebaseConfig: () => !!getFirebaseConfig(),
+    isTeacherRoleActive,
+    openTeacherAuthGate,
+    logoutTeacherRole,
     openProfileModal,
     openTeacherDashboard,
     closeTeacherDashboard,

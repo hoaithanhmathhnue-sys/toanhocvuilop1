@@ -1157,6 +1157,8 @@ if (CS) {
       name: m.name,
       maxScore: 100
     })).concat([{ id: 'qbank', short: 'Word', name: 'Đề ôn tập Word (.docx)', maxScore: 100 }]),
+    logoSelector: '#brandHome',
+    onOpenTeacher: () => openTeacherCenter('stats'),
     onProfileChange: syncProfileUi
   }).then(() => syncProfileUi()).catch(() => syncProfileUi());
 }

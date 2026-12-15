@@ -10,8 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐢</text></svg>">
   <link rel="stylesheet" href="/katex/katex.min.css">
-  <script type="module" crossorigin src="/assets/index-tbfIibYf.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-wlvopkvS.css">
+  <script type="module" crossorigin src="/assets/index-CViLd2B1.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Cc1w8q9G.css">
 </head>
 <body>
   <div id="app">
@@ -30,7 +30,7 @@
       <div class="hdr-right">
         <button class="story-btn profile-btn" id="btnProfileHeader" title="Chọn tên học sinh / nhóm / nơi học">🎒 Chọn tên</button>
         <button class="story-btn summary-btn" id="btnOpenSummary" title="Xem bảng điểm tổng kết 7 thử thách">🏆 <span id="hdrTotalScore">0</span>/700đ</button>
-        <button class="story-btn teacher-btn" id="btnOpenTeacher" title="Bảng thống kê &amp; quản lý lớp Giáo viên">📊 Giáo viên</button>
+        <button class="story-btn teacher-btn cs-teacher-only" id="btnOpenTeacher" title="Trung tâm Giáo viên &amp; Thống kê">📊 Trung tâm GV</button>
         <button class="story-btn" id="btnOpenIntro" title="Mở đầu Sự tích Hồ Gươm">📜 Khởi hành</button>
         <button class="story-btn outro-btn" id="btnOpenOutro" title="Lời kết Hồ Gươm">👑 Đoạn kết</button>
         <div class="star-pill" id="starPill">⭐ <span id="totalStars">0</span></div>
@@ -81,7 +81,7 @@
           <div class="hpb-actions">
             <button class="hpb-btn blue" id="btnHomeProfile">✏️ Chọn tên / Nhóm / Nơi học</button>
             <button class="hpb-btn purple" id="btnHomeSummary">🏆 Bảng điểm 7 thử thách</button>
-            <button class="hpb-btn green" id="btnHomeTeacher">📊 Giáo viên &amp; Thống kê</button>
+            <button class="hpb-btn green cs-teacher-only" id="btnHomeTeacher">📊 Trung tâm Giáo viên</button>
           </div>
         </div>
 
@@ -311,7 +311,7 @@
   </div>
 
   <script src="/lib/qbank.js" data-store="gvai_toanhocvuilop1_v1" data-db="gvai_toanhocvuilop1_db_v1"></script>
-  <script src="/lib/firebase-config.js"></script>
-  <script src="/lib/classroom-sync.js?v=sync1"></script>
+  <script src="/lib/firebase-config.js?v=fb1"></script>
+  <script src="/lib/classroom-sync.js?v=sync3"></script>
 </body>
 </html>

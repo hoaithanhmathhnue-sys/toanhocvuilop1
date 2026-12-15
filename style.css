@@ -1037,6 +1037,7 @@ header {
 }
 
 /* ---------- NÂNG CẤP HỒ SƠ HỌC SINH, ĐIỂM 100 & THỐNG KÊ GIÁO VIÊN ---------- */
+body:not(.cs-role-teacher) .cs-teacher-only { display: none !important; }
 header { flex-wrap: wrap; gap: 8px; }
 .hdr-right { flex-wrap: wrap; gap: 7px; }
 .story-btn.profile-btn {

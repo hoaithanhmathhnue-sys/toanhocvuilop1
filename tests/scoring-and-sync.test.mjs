@@ -117,3 +117,43 @@ test('computeAnalytics & buildCsvExport: thống kê đúng Ở nhà/Tại lớp
   assert.ok(csv.includes('Nguyễn Minh An'));
   assert.ok(csv.includes('Trần Bảo Châu; Lê Gia Huy'));
 });
+
+test('Role Gate: chỉ vai trò Giáo viên mới được mở Trung tâm Giáo viên', () => {
+  // Học sinh / chưa xác thực -> luôn bị chặn ở cả 2 chế độ (có và chưa có Firebase)
+  assert.equal(CS.canAccessTeacherDashboard({
+    hasFirebase: false, firebaseTeacherVerified: false, pinUnlocked: false, requestedTab: 'stats'
+  }), false);
+  assert.equal(CS.canAccessTeacherDashboard({
+    hasFirebase: true, firebaseTeacherVerified: false, pinUnlocked: false, requestedTab: 'stats'
+  }), false);
+  // Khi đã nối Firebase, chỉ mở khóa PIN vẫn KHÔNG xem được Thống kê hay Lớp học
+  assert.equal(CS.canAccessTeacherDashboard({
+    hasFirebase: true, firebaseTeacherVerified: false, pinUnlocked: true, requestedTab: 'stats'
+  }), false);
+  assert.equal(CS.canAccessTeacherDashboard({
+    hasFirebase: true, firebaseTeacherVerified: false, pinUnlocked: true, requestedTab: 'classes'
+  }), false);
+  // Khi đã nối Firebase và đăng nhập đúng tài khoản Giáo viên -> cho phép đầy đủ
+  assert.equal(CS.canAccessTeacherDashboard({
+    hasFirebase: true, firebaseTeacherVerified: true, pinUnlocked: false, requestedTab: 'stats'
+  }), true);
+  // Chưa nối Firebase nhưng đã nhập đúng Mã PIN GV -> cho phép mở để cài Firebase
+  assert.equal(CS.canAccessTeacherDashboard({
+    hasFirebase: false, firebaseTeacherVerified: false, pinUnlocked: true, requestedTab: 'firebase'
+  }), true);
+});
+
+test('isTeacherUrlIntent & hashTeacherPin: nhận diện link Cổng GV và băm PIN không lưu chữ thường', async () => {
+  assert.equal(CS.isTeacherUrlIntent('https://nhaduhanhvutru.vercel.app/?gv=1'), true);
+  assert.equal(CS.isTeacherUrlIntent('https://vuongquoctoanhoc1.vercel.app/#teacher'), true);
+  assert.equal(CS.isTeacherUrlIntent('https://vuongquoctoanhoc1.vercel.app/#join=abc123'), false);
+  assert.equal(CS.isTeacherUrlIntent('https://vuongquoctoanhoc1.vercel.app/'), false);
+
+  const h1 = await CS.hashTeacherPin('2026');
+  const h2 = await CS.hashTeacherPin('2026');
+  const h3 = await CS.hashTeacherPin('9999');
+  assert.equal(h1, h2);
+  assert.notEqual(h1, h3);
+  assert.ok(!h1.includes('2026'), 'Hash không được chứa PIN gốc dạng chữ thường');
+});
+

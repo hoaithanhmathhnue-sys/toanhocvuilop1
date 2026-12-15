@@ -77,12 +77,15 @@
 ## Bước 5: Gắn `firebaseConfig` vào 2 Ứng dụng (Chọn 1 trong 2 cách)
 
 ### Cách A — Dán trực tiếp trong trình duyệt (Nhanh nhất — 30 giây, không cần chạm code!)
-1. Mở web app (`nhaduhanhvutru.vercel.app` hoặc `vuongquoctoanhoc1.vercel.app`).
-2. Bấm nút **`📊 Giáo viên & Thống kê`** → mở tab **`🔥 Cài đặt Firebase`**.
-3. Dán đoạn `firebaseConfig` vừa copy vào ô cấu hình → bấm **`💾 Lưu & Kết nối Firebase`**.
-4. Bấm **`🧪 Kiểm tra kết nối`** → thấy báo xanh **Kết nối thành công** là xong!
-5. Chuyển sang tab **`🏫 Lớp học & Link Zalo`** → đăng nhập tài khoản Giáo viên (Google hoặc Email/Mật khẩu) → tạo lớp (VD: `Lớp 1A1`), dán danh sách học sinh (1 em một dòng) → bấm **Copy Link Mời Lớp** gửi vào nhóm Zalo phụ huynh!
-   - *Đặc biệt:* Link mời lớp đã **tự động đính kèm mã kết nối Firebase của thầy/cô**, nên phụ huynh/học sinh chỉ cần bấm link là vào thẳng đúng lớp của cô ngay lập tức mà **không phải cài đặt bất kỳ bước nào**!
+1. Mở **Cổng Giáo viên** bằng 1 trong các cách sau *(học sinh sẽ KHÔNG nhìn thấy nút hay Trung tâm Giáo viên)*:
+   - Mở thẳng Link Cổng Giáo viên: `https://nhaduhanhvutru.vercel.app/?gv=1` hoặc `https://vuongquoctoanhoc1.vercel.app/?gv=1`.
+   - Hoặc bấm nút nhỏ **`🔐 GV`** ở góc dưới bên phải màn hình, nhấn phím tắt **`Ctrl + Shift + G`**, hoặc bấm **5 lần liên tiếp vào Logo** ở góc trên bên trái.
+2. Lần đầu chưa kết nối Firebase, nhập **Mã PIN Giáo viên mặc định: `2026`** → mở **TRUNG TÂM GIÁO VIÊN** → vào tab **`🔥 Cài đặt Firebase & Bảo mật GV`** (thầy/cô có thể đổi Mã PIN mới ngay tại đây).
+3. Dán đoạn `firebaseConfig` vừa copy vào ô cấu hình → bấm **`💾 Lưu & Kết nối Firebase`** → bấm **`🧪 Kiểm tra kết nối`** (thấy báo xanh là thành công).
+4. Bấm **`🔐 Đăng nhập GV Firebase ngay`** (bằng Google hoặc Email/Mật khẩu) → từ lúc này trở đi **chỉ tài khoản Giáo viên đăng nhập mới mở được Trung tâm Giáo viên**.
+5. Chuyển sang tab **`🏫 Lớp học & Link Zalo`** → tạo lớp (VD: `Lớp 1A1`), dán danh sách học sinh (1 em một dòng) → bấm **Copy Link Mời Lớp** gửi vào nhóm Zalo phụ huynh!
+   - *Đặc biệt:* Link mời lớp đã **tự động đính kèm mã kết nối Firebase của thầy/cô** và bật chế độ **Học sinh thuần khiết (ẩn hoàn toàn cả nút 🔐 GV)**, nên phụ huynh/học sinh chỉ cần bấm link là vào thẳng lớp chọn tên chơi ngay!
+   - Khi cô muốn giao máy của cô cho học sinh chơi trên lớp, bấm nút **`🔒 Về chế độ HS`** trên thanh tiêu đề Trung tâm Giáo viên để đăng xuất và ẩn ngay mọi nút Giáo viên.
 
 ### Cách B — Gắn cố định vào hệ thống (Link web chính ngắn gọn, mở trực tiếp cũng tự kết nối!)
 - **Với `nhaduhanhvutru` (Nhà Du Hành Vũ Trụ):** Mở file [`lib/firebase-config.js`](./lib/firebase-config.js), điền 6 giá trị `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId` rồi push lên GitHub.
