@@ -75,6 +75,7 @@ function render3DBox(sizeW, sizeH, sizeD, label) {
 
 /* ============ THREE.JS SETUP (PHẦN 2 & 4) ============ */
 let threeScene = null, threeCamera = null, threeRenderer = null, cubeMesh = null, controls = null, animId = null;
+let targetAzimuth = null, lockedRadiusXZ = 4.2, lockedCamY = 1.8;
 
 const FACES = [
   { key: 'front',  name: 'Mặt trước',    color: '#ff5555', hex: 0xff5555, icon: '🌟', colorName: 'đỏ' },
@@ -90,14 +91,14 @@ const CHALLENGE_QUESTIONS = [
     q: 'Khi kéo xoay mặt màu đỏ sang bên trái, mặt mới hiện ra trước mắt em có màu gì?',
     ansIdx: 4, // màu vàng
     choices: [4, 5, 1], // vàng, xanh lá, tím
-    cameraPos: [0, 1.8, 4.2], // Hướng mặt màu đỏ ra trước mặt em
+    cubeRotY: 0, // Hướng mặt màu đỏ ra chính diện (+Z); bên phải là vàng (+X), bên trái là xanh lá (-X)
     hint: 'Mặt màu đỏ đang ở ngay trước mắt con. Con hãy đặt chuột lên mặt màu đỏ rồi kéo sang bên trái xem mặt màu gì hiện ra nhé!'
   },
   {
     q: 'Khi kéo xoay mặt màu xanh lá sang bên phải, mặt mới hiện ra trước mắt em có màu gì?',
     ansIdx: 1, // màu tím
     choices: [1, 0, 4], // tím, đỏ, vàng
-    cameraPos: [-4.2, 1.8, 0], // Hướng mặt màu xanh lá ra trước mặt em
+    cubeRotY: Math.PI / 2, // Xoay khối để mặt màu xanh lá ra chính diện (+Z); bên trái là tím (-X), bên phải là đỏ (+X)
     hint: 'Mặt màu xanh lá đang ở ngay trước mắt con. Con hãy đặt chuột lên mặt màu xanh lá rồi kéo sang bên phải xem mặt màu gì hiện ra nhé!'
   }
 ];
@@ -117,6 +118,7 @@ function loadThreeJS(cb) {
 }
 
 function destroyThree() {
+  targetAzimuth = null;
   if (animId) { cancelAnimationFrame(animId); animId = null; }
   if (controls) { controls.dispose(); controls = null; }
   if (threeRenderer) {
@@ -129,8 +131,28 @@ function destroyThree() {
   threeScene = null; threeCamera = null; cubeMesh = null;
 }
 
-function createThreeCube(container, cameraPos = [2.8, 2.2, 3.5]) {
+function flushControlsDamping() {
+  if (!controls) return;
+  const prev = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = prev;
+}
+
+function rotateOneFaceTo(azimuthRad) {
+  if (!threeCamera || !controls) return;
+  flushControlsDamping();
+  targetAzimuth = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, azimuthRad));
+}
+
+function createThreeCube(container, opts = {}) {
   destroyThree();
+  const {
+    cameraPos = [2.8, 2.2, 3.5],
+    cubeRotY = 0,
+    lockOneFaceHorizontal = false
+  } = opts;
+
   const w = Math.min(container.clientWidth || 320, 320);
   const h = 280;
 
@@ -166,6 +188,7 @@ function createThreeCube(container, cameraPos = [2.8, 2.2, 3.5]) {
   );
   const orderedMats = [materials[4], materials[5], materials[2], materials[3], materials[0], materials[1]];
   cubeMesh = new THREE.Mesh(geometry, orderedMats);
+  cubeMesh.rotation.y = cubeRotY;
   threeScene.add(cubeMesh);
 
   const edges = new THREE.EdgesGeometry(geometry);
@@ -175,13 +198,55 @@ function createThreeCube(container, cameraPos = [2.8, 2.2, 3.5]) {
   controls = new THREE.OrbitControls(threeCamera, threeRenderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.enableZoom = true;
   controls.enablePan = false;
   controls.enableRotate = true;
 
+  if (lockOneFaceHorizontal) {
+    // Khóa xoay dọc và giới hạn xoay ngang tối đa đúng 1 mặt mỗi bên (±90°)
+    // để học sinh không xoay quá 2–3 vòng sang mặt màu khác
+    const radius = Math.hypot(cameraPos[0], cameraPos[1], cameraPos[2]);
+    const polar = Math.acos(cameraPos[1] / radius);
+    lockedRadiusXZ = Math.hypot(cameraPos[0], cameraPos[2]);
+    lockedCamY = cameraPos[1];
+    controls.enableZoom = false;
+    controls.rotateSpeed = 0.7;
+    controls.minPolarAngle = polar;
+    controls.maxPolarAngle = polar;
+    controls.minAzimuthAngle = -Math.PI / 2;
+    controls.maxAzimuthAngle = Math.PI / 2;
+    threeRenderer.domElement.addEventListener('pointerdown', () => {
+      targetAzimuth = null;
+    });
+  } else {
+    controls.enableZoom = true;
+  }
+
   function animate() {
     animId = requestAnimationFrame(animate);
-    controls.update();
+    if (targetAzimuth !== null && threeCamera && controls) {
+      const curTheta = Math.atan2(threeCamera.position.x, threeCamera.position.z);
+      const diff = targetAzimuth - curTheta;
+      if (Math.abs(diff) < 0.008) {
+        threeCamera.position.set(
+          Math.sin(targetAzimuth) * lockedRadiusXZ,
+          lockedCamY,
+          Math.cos(targetAzimuth) * lockedRadiusXZ
+        );
+        threeCamera.lookAt(0, 0, 0);
+        targetAzimuth = null;
+        flushControlsDamping();
+      } else {
+        const nextTheta = curTheta + diff * 0.2;
+        threeCamera.position.set(
+          Math.sin(nextTheta) * lockedRadiusXZ,
+          lockedCamY,
+          Math.cos(nextTheta) * lockedRadiusXZ
+        );
+        threeCamera.lookAt(0, 0, 0);
+      }
+    } else {
+      controls.update();
+    }
     threeRenderer.render(threeScene, threeCamera);
   }
   animate();
@@ -421,9 +486,14 @@ function loadPart4Challenge(qi) {
   a.innerHTML = `
     <div class="prompt-box">🎮 Thử thách 2.4 (Câu ${qi + 1}/2): <b>${cQ.q}</b></div>
     <div style="display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:center;margin:12px 0">
-      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;max-width:340px">
         <div id="g2ThreeWrapChal" style="width:320px;height:270px;display:flex;justify-content:center;align-items:center"></div>
-        <button class="action-btn btn-blue" id="g2ResetView" style="padding:6px 14px;font-size:0.86rem;min-height:auto">🔄 Đặt lại vị trí ban đầu</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
+          <button class="action-btn btn-orange" id="g2TurnLeft" style="padding:6px 11px;font-size:0.84rem;min-height:auto">⬅ Xoay trái</button>
+          <button class="action-btn btn-blue" id="g2ResetView" style="padding:6px 11px;font-size:0.84rem;min-height:auto">🔄 Ban đầu</button>
+          <button class="action-btn btn-orange" id="g2TurnRight" style="padding:6px 11px;font-size:0.84rem;min-height:auto">Xoay phải ➡</button>
+        </div>
+        <div class="note-sm" style="margin:0;text-align:center">💡 Mỗi bên chỉ xoay tối đa 1 mặt (trái hoặc phải)</div>
       </div>
       <div style="flex:1 1 300px;max-width:380px">
         <div class="prompt-box" style="font-size:0.95rem">❓ Hãy chọn màu con nhìn thấy:</div>
@@ -435,16 +505,26 @@ function loadPart4Challenge(qi) {
 
   loadThreeJS(() => {
     const w = document.getElementById('g2ThreeWrapChal');
-    if (w) createThreeCube(w, cQ.cameraPos);
+    if (w) {
+      createThreeCube(w, {
+        cameraPos: [0, 1.8, 4.2],
+        cubeRotY: cQ.cubeRotY,
+        lockOneFaceHorizontal: true
+      });
+    }
   });
 
+  document.getElementById('g2TurnLeft')?.addEventListener('click', () => {
+    snd('click');
+    rotateOneFaceTo(Math.PI / 2);
+  });
   document.getElementById('g2ResetView')?.addEventListener('click', () => {
     snd('click');
-    if (threeCamera && controls) {
-      threeCamera.position.set(cQ.cameraPos[0], cQ.cameraPos[1], cQ.cameraPos[2]);
-      controls.target.set(0, 0, 0);
-      controls.update();
-    }
+    rotateOneFaceTo(0);
+  });
+  document.getElementById('g2TurnRight')?.addEventListener('click', () => {
+    snd('click');
+    rotateOneFaceTo(-Math.PI / 2);
   });
 
   const correctIdx = cQ.ansIdx;
