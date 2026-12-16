@@ -51,6 +51,7 @@ test('Game 1 Khu vườn hình học: đáp án giải thích hình tam giác, v
   assert.ok(g1.includes('Vì nó có 3 đoạn khép kín tạo thành hình tam giác'));
   assert.ok(g1.includes('Vì nó có 4 đoạn khép kín'));
   assert.ok(g1.includes('Vì nó có 4 đoạn bằng nhau khép kín tạo thành hình vuông'));
-  assert.ok(g1.includes('Vì nó có 2 đoạn dài và 2 đoạn ngắn khép kín tạo thành hình chữ nhật'));
+  assert.ok(g1.includes('Vì nó có 2 đoạn dài bằng nhau và 2 đoạn ngắn bằng nhau khép kín tạo thành hình chữ nhật'));
+  assert.ok(g1.includes('Vì nó chỉ có 3 đoạn khép kín'));
   assert.ok(g1.includes('Vì nó tròn xoe, không có đoạn nào'));
 });

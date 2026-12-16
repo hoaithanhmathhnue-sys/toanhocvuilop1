@@ -161,7 +161,7 @@ const REASONS = {
     { t: 'Vì nó tròn xoe', good: false }
   ],
   rectangle: [
-    { t: 'Vì nó có 2 đoạn dài và 2 đoạn ngắn khép kín tạo thành hình chữ nhật', good: true },
+    { t: 'Vì nó có 2 đoạn dài bằng nhau và 2 đoạn ngắn bằng nhau khép kín tạo thành hình chữ nhật', good: true },
     { t: 'Vì nó chỉ có 3 đoạn khép kín', good: false },
     { t: 'Vì nó tròn xoe, không có đoạn nào', good: false }
   ]
