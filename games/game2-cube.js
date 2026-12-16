@@ -566,7 +566,7 @@ function loadPart4Challenge(qi) {
     grid.appendChild(b);
   });
 
-  setChat(`${cQ.q} Dũng sĩ hãy thử dùng chuột xoay khối 3D để kiểm chứng rồi chọn đáp án nhé!`);
+  setChat(`${cQ.q} Dũng sĩ hãy thử dùng chuột xoay khối 3D để kiểm tra rồi chọn đáp án nhé!`);
 
   renderSubNav('navRow2', {
     onBack: () => (qi > 0 ? loadPart4Challenge(qi - 1) : loadStep(3)),

@@ -32,7 +32,8 @@ const FORBIDDEN_PATTERNS = [
   { label: 'tam giác vuông', re: /tam\s+giác\s+vuông/iu },
   { label: 'tam giác tù', re: /tam\s+giác\s+tù/iu },
   { label: 'đoạn thẳng', re: /đoạn\s+thẳng/iu },
-  { label: 'đường bao cong', re: /đường\s+bao\s+cong/iu }
+  { label: 'đường bao cong', re: /đường\s+bao\s+cong/iu },
+  { label: 'kiểm chứng', re: /kiểm\s+chứng/iu }
 ];
 
 test('Ngôn ngữ chuẩn Toán Lớp 1: không còn chữ cạnh, góc hay phân loại tam giác vượt cấp trong mã nguồn học sinh', () => {
@@ -89,4 +90,6 @@ test('Chọn nhóm trong classroom-sync.js dùng Nhóm 1, 2, 3, 4 và bỏ chữ
   assert.ok(cs.includes('Chọn Nhóm của các em'));
   assert.ok(!cs.includes('Chọn Nhóm / Tổ'));
   assert.ok(!cs.includes('Danh sách Nhóm / Tổ'));
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!/kiểm\s+chứng/iu.test(html), 'index.html không được còn chữ "kiểm chứng"');
 });

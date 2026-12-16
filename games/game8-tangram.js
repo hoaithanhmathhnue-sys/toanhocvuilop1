@@ -145,7 +145,7 @@ function loadCreativeStage() {
     onNext: () => finishCreation(),
     canBack: false,
     canNext: true,
-    nextLabel: 'Kiểm chứng kết quả ➡'
+    nextLabel: 'Kiểm tra kết quả ➡'
   });
 }
 
