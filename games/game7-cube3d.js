@@ -165,38 +165,36 @@ function getMiniBrickSVG(color) {
   const topFill = isOrange ? 'url(#gTopOr)' : 'url(#gTopGr)';
   const frontFill = isOrange ? 'url(#gFrontOr)' : 'url(#gFrontGr)';
   const rightFill = isOrange ? 'url(#gRightOr)' : 'url(#gRightGr)';
-  const stroke = isOrange ? '#c2410c' : '#334155';
+  const stroke = isOrange ? '#fff7ed' : '#f8fafc';
 
   return `
     <svg viewBox="0 0 74 34" class="brick-3d-thumb">
       <defs>
         <linearGradient id="gTopOr" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ffa057"/><stop offset="100%" stop-color="#ea580c"/>
+          <stop offset="0%" stop-color="#ffb26b"/><stop offset="100%" stop-color="#ea580c"/>
         </linearGradient>
         <linearGradient id="gFrontOr" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#ea580c"/><stop offset="100%" stop-color="#b43a06"/>
+          <stop offset="0%" stop-color="#f97316"/><stop offset="100%" stop-color="#c2410c"/>
         </linearGradient>
         <linearGradient id="gRightOr" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#c2410c"/><stop offset="100%" stop-color="#7c2402"/>
+          <stop offset="0%" stop-color="#c2410c"/><stop offset="100%" stop-color="#9a3412"/>
         </linearGradient>
         <linearGradient id="gTopGr" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#64748b"/><stop offset="100%" stop-color="#475569"/>
+          <stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#64748b"/>
         </linearGradient>
         <linearGradient id="gFrontGr" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#3e4856"/><stop offset="100%" stop-color="#242c37"/>
+          <stop offset="0%" stop-color="#64748b"/><stop offset="100%" stop-color="#475569"/>
         </linearGradient>
         <linearGradient id="gRightGr" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#222933"/><stop offset="100%" stop-color="#11161d"/>
+          <stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#334155"/>
         </linearGradient>
       </defs>
       <!-- Top Face -->
-      <polygon points="4,11 18,2 68,2 54,11" fill="${topFill}" stroke="${stroke}" stroke-width="0.8"/>
+      <polygon points="4,11 18,2 68,2 54,11" fill="${topFill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
       <!-- Right Face -->
-      <polygon points="54,11 68,2 68,20 54,29" fill="${rightFill}" stroke="${stroke}" stroke-width="0.8"/>
+      <polygon points="54,11 68,2 68,20 54,29" fill="${rightFill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
       <!-- Front Face -->
-      <polygon points="4,11 54,11 54,29 4,29" fill="${frontFill}" stroke="${stroke}" stroke-width="0.8"/>
-      <!-- Highlight line -->
-      <line x1="4" y1="11" x2="54" y2="11" stroke="#fff" stroke-opacity="0.6" stroke-width="1.2"/>
+      <polygon points="4,11 54,11 54,29 4,29" fill="${frontFill}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>
   `;
 }
@@ -260,22 +258,22 @@ function loadTowerTask() {
           <svg viewBox="0 0 460 215" id="towerSvg">
             <defs>
               <linearGradient id="gradTopOrange" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#ffa55c"/><stop offset="100%" stop-color="#ea580c"/>
+                <stop offset="0%" stop-color="#ffb26b"/><stop offset="100%" stop-color="#ea580c"/>
               </linearGradient>
               <linearGradient id="gradFrontOrange" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#ea580c"/><stop offset="100%" stop-color="#b43a06"/>
+                <stop offset="0%" stop-color="#f97316"/><stop offset="100%" stop-color="#c2410c"/>
               </linearGradient>
               <linearGradient id="gradRightOrange" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#c2410c"/><stop offset="100%" stop-color="#7c2402"/>
+                <stop offset="0%" stop-color="#c2410c"/><stop offset="100%" stop-color="#9a3412"/>
               </linearGradient>
               <linearGradient id="gradTopGray" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#64748b"/><stop offset="100%" stop-color="#475569"/>
+                <stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#64748b"/>
               </linearGradient>
               <linearGradient id="gradFrontGray" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#3e4856"/><stop offset="100%" stop-color="#242c37"/>
+                <stop offset="0%" stop-color="#64748b"/><stop offset="100%" stop-color="#475569"/>
               </linearGradient>
               <linearGradient id="gradRightGray" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#222933"/><stop offset="100%" stop-color="#11161d"/>
+                <stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#334155"/>
               </linearGradient>
             </defs>
             ${slotsSVG}
@@ -578,29 +576,34 @@ function fillSpecificSlot(slotKey, color) {
   const lineHi = document.getElementById(`line-hi-${slotKey}`);
   const txt = document.getElementById(`txt-${slotKey}`);
 
+  const borderStroke = isOrange ? '#fff7ed' : '#f8fafc';
+
   if (topPoly) {
     topPoly.setAttribute('fill', isOrange ? 'url(#gradTopOrange)' : 'url(#gradTopGray)');
-    topPoly.setAttribute('stroke', isOrange ? '#ea580c' : '#475569');
-    topPoly.setAttribute('stroke-width', '0.8');
+    topPoly.setAttribute('stroke', borderStroke);
+    topPoly.setAttribute('stroke-width', '2.1');
+    topPoly.setAttribute('stroke-linejoin', 'round');
     topPoly.removeAttribute('stroke-dasharray');
   }
 
   if (rightPoly) {
     rightPoly.setAttribute('fill', isOrange ? 'url(#gradRightOrange)' : 'url(#gradRightGray)');
-    rightPoly.setAttribute('stroke', isOrange ? '#9a3412' : '#1e293b');
-    rightPoly.setAttribute('stroke-width', '0.8');
+    rightPoly.setAttribute('stroke', borderStroke);
+    rightPoly.setAttribute('stroke-width', '2.1');
+    rightPoly.setAttribute('stroke-linejoin', 'round');
     rightPoly.removeAttribute('stroke-dasharray');
   }
 
   if (frontPoly) {
     frontPoly.setAttribute('fill', isOrange ? 'url(#gradFrontOrange)' : 'url(#gradFrontGray)');
-    frontPoly.setAttribute('stroke', isOrange ? '#c2410c' : '#334155');
-    frontPoly.setAttribute('stroke-width', '0.8');
+    frontPoly.setAttribute('stroke', borderStroke);
+    frontPoly.setAttribute('stroke-width', '2.4');
+    frontPoly.setAttribute('stroke-linejoin', 'round');
     frontPoly.removeAttribute('stroke-dasharray');
   }
 
   if (lineHi) {
-    lineHi.setAttribute('stroke-opacity', '0.6');
+    lineHi.setAttribute('stroke-opacity', '0');
   }
 
   if (txt) {
@@ -719,7 +722,6 @@ function resetTower() {
   for (let l = 1; l <= 5; l++) {
     for (let c = 1; c <= l; c++) {
       if (g7.towerSlots[`${l}-${c}`]) {
-        g7.towerSlots[`${l}-${c}`] = null;
         clearSlot(`${l}-${c}`);
       }
     }
