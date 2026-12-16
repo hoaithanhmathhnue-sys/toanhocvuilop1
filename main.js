@@ -30,19 +30,19 @@ const QB = window.QB;
 
 const SAMPLE_WORD_TOAN1 = `PHẦN I. TRẮC NGHIỆM (Toán Lớp 1 — Hình học & Đo lường)
 
-Câu 1: Hình nào sau đây có 3 cạnh?
+Câu 1: Hình nào sau đây có 3 đoạn khép kín tạo thành?
 A. Hình tròn
 *B. Hình tam giác
 C. Hình vuông
 D. Hình chữ nhật
-Lời giải: Hình tam giác có đúng 3 cạnh thẳng và 3 góc.
+Lời giải: Hình tam giác có 3 đoạn khép kín tạo thành.
 
-Câu 2: Hình nào tròn xoe, không có cạnh thẳng nào?
+Câu 2: Hình nào tròn xoe, không có đoạn nào?
 *A. Hình tròn
 B. Hình vuông
 C. Hình tam giác
 D. Hình chữ nhật
-Lời giải: Hình tròn có đường bao cong khép kín, không có cạnh thẳng.
+Lời giải: Hình tròn có dáng tròn xoe, không có đoạn nào.
 
 Câu 3: Khối lập phương (như khối ru-bích) có tất cả bao nhiêu mặt hình vuông?
 A. 4 mặt

@@ -5,10 +5,10 @@
 import { setChat, snd, makePills, showResult, renderSubNav } from '../main.js';
 
 const SHAPES = {
-  circle: { name: 'hình tròn', color: '#ffd166', desc: 'Đồ vật tròn xoe, không có cạnh nào nên là hình tròn.' },
-  square: { name: 'hình vuông', color: '#9be0ff', desc: 'Đồ vật có 4 cạnh bằng nhau nên là hình vuông.' },
-  triangle: { name: 'hình tam giác', color: '#a5f0b0', desc: 'Đồ vật có 3 cạnh nên là hình tam giác.' },
-  rectangle: { name: 'hình chữ nhật', color: '#ffb3d1', desc: 'Đồ vật có 2 cạnh dài bằng nhau và 2 cạnh ngắn bằng nhau nên là hình chữ nhật.' }
+  circle: { name: 'hình tròn', color: '#ffd166', desc: 'Đồ vật tròn xoe, không có đoạn nào nên là hình tròn.' },
+  square: { name: 'hình vuông', color: '#9be0ff', desc: 'Đồ vật có 4 đoạn bằng nhau khép kín tạo thành hình vuông.' },
+  triangle: { name: 'hình tam giác', color: '#a5f0b0', desc: 'Đồ vật có 3 đoạn khép kín tạo thành hình tam giác.' },
+  rectangle: { name: 'hình chữ nhật', color: '#ffb3d1', desc: 'Đồ vật có 2 đoạn dài bằng nhau và 2 đoạn ngắn bằng nhau khép kín tạo thành hình chữ nhật.' }
 };
 
 /* SVG đồ vật minh họa chuẩn hình dạng */
@@ -77,14 +77,14 @@ function triSVG(points, color, size = 46) {
 }
 
 const TRI_VARIANTS = [
-  { id: 'tri-deu-do',    label: 'Tam giác đều đỏ',    svg: () => triSVG('30,4 4,56 56,56', '#ef4444', 46), shape: 'triangle' },
-  { id: 'tri-deu-xanh',  label: 'Tam giác đều xanh',  svg: () => triSVG('30,6 6,54 54,54', '#3b82f6', 44), shape: 'triangle' },
-  { id: 'tri-can-vang',  label: 'Tam giác cân vàng',   svg: () => triSVG('30,2 8,58 52,58', '#f59e0b', 46), shape: 'triangle' },
-  { id: 'tri-can-tim',   label: 'Tam giác cân tím',    svg: () => triSVG('30,4 10,56 50,56', '#a855f7', 42), shape: 'triangle' },
-  { id: 'tri-nhon-cam',  label: 'Tam giác nhọn cam',   svg: () => triSVG('30,2 18,58 42,58', '#f97316', 40), shape: 'triangle' },
-  { id: 'tri-nhon-hong', label: 'Tam giác nhọn hồng',  svg: () => triSVG('30,3 20,55 40,55', '#ec4899', 38), shape: 'triangle' },
-  { id: 'tri-vuong-lc',  label: 'Tam giác vuông xanh lá', svg: () => triSVG('4,56 4,4 56,56', '#22c55e', 44), shape: 'triangle' },
-  { id: 'tri-vuong-navy',label: 'Tam giác vuông xanh đậm', svg: () => triSVG('6,54 6,6 54,54', '#1e40af', 42), shape: 'triangle' },
+  { id: 'tri-deu-do',    label: 'Tam giác đỏ',        svg: () => triSVG('30,4 4,56 56,56', '#ef4444', 46), shape: 'triangle' },
+  { id: 'tri-deu-xanh',  label: 'Tam giác xanh dương', svg: () => triSVG('30,6 6,54 54,54', '#3b82f6', 44), shape: 'triangle' },
+  { id: 'tri-can-vang',  label: 'Tam giác vàng',      svg: () => triSVG('30,2 8,58 52,58', '#f59e0b', 46), shape: 'triangle' },
+  { id: 'tri-can-tim',   label: 'Tam giác tím',       svg: () => triSVG('30,4 10,56 50,56', '#a855f7', 42), shape: 'triangle' },
+  { id: 'tri-nhon-cam',  label: 'Tam giác cam',       svg: () => triSVG('30,2 18,58 42,58', '#f97316', 40), shape: 'triangle' },
+  { id: 'tri-nhon-hong', label: 'Tam giác hồng',      svg: () => triSVG('30,3 20,55 40,55', '#ec4899', 38), shape: 'triangle' },
+  { id: 'tri-vuong-lc',  label: 'Tam giác xanh lá',   svg: () => triSVG('4,56 4,4 56,56', '#22c55e', 44), shape: 'triangle' },
+  { id: 'tri-vuong-navy',label: 'Tam giác xanh đậm',  svg: () => triSVG('6,54 6,6 54,54', '#1e40af', 42), shape: 'triangle' },
 ];
 
 /* Danh sách đồ vật phân bổ 4 nhóm với tên gọi tự nhiên, không bị lặp chữ hình */
@@ -146,24 +146,24 @@ const OBJ_POOL = {
 
 const REASONS = {
   circle: [
-    { t: 'Vì nó tròn xoe, không có cạnh nào', good: true },
-    { t: 'Vì nó có 4 cạnh bằng nhau', good: false },
-    { t: 'Vì nó có 3 cạnh', good: false }
+    { t: 'Vì nó tròn xoe, không có đoạn nào', good: true },
+    { t: 'Vì nó có 4 đoạn bằng nhau khép kín', good: false },
+    { t: 'Vì nó có 3 đoạn khép kín', good: false }
   ],
   square: [
-    { t: 'Vì nó có 4 cạnh bằng nhau', good: true },
-    { t: 'Vì nó tròn, không có cạnh', good: false },
-    { t: 'Vì nó có 3 cạnh', good: false }
+    { t: 'Vì nó có 4 đoạn bằng nhau khép kín tạo thành hình vuông', good: true },
+    { t: 'Vì nó tròn xoe, không có đoạn nào', good: false },
+    { t: 'Vì nó có 3 đoạn khép kín', good: false }
   ],
   triangle: [
-    { t: 'Vì nó có 3 cạnh', good: true },
-    { t: 'Vì nó có 4 cạnh', good: false },
+    { t: 'Vì nó có 3 đoạn khép kín tạo thành hình tam giác', good: true },
+    { t: 'Vì nó có 4 đoạn khép kín', good: false },
     { t: 'Vì nó tròn xoe', good: false }
   ],
   rectangle: [
-    { t: 'Vì nó có 2 cạnh dài và 2 cạnh ngắn', good: true },
-    { t: 'Vì nó chỉ có 3 cạnh', good: false },
-    { t: 'Vì nó tròn, không có cạnh', good: false }
+    { t: 'Vì nó có 2 đoạn dài và 2 đoạn ngắn khép kín tạo thành hình chữ nhật', good: true },
+    { t: 'Vì nó chỉ có 3 đoạn khép kín', good: false },
+    { t: 'Vì nó tròn xoe, không có đoạn nào', good: false }
   ]
 };
 
@@ -274,7 +274,7 @@ function handleClick(obj, el, cfg) {
     void el.offsetWidth;
     el.classList.add('shake-it');
     setTimeout(() => el.classList.remove('shake-it'), 500);
-    setChat(`Con thử nhìn kỹ ${obj.label} nhé: nó có mấy cạnh? Trông nó tròn hay thẳng? Hãy so sánh với ${SHAPES[g1.target].name} – giống hay khác? Con chọn lại lần nữa xem nào!`);
+    setChat(`Con thử nhìn kỹ ${obj.label} nhé: nó có mấy đoạn khép kín hay tròn xoe? Hãy so sánh với ${SHAPES[g1.target].name} – giống hay khác? Con chọn lại lần nữa xem nào!`);
   }
 }
 
@@ -309,7 +309,7 @@ function handleReason(btn, opt) {
     btn.classList.add('wrong');
     snd('wrong');
     setTimeout(() => btn.classList.remove('wrong'), 600);
-    setChat(`Con thử nhìn kỹ hình này nhé: nó có mấy cạnh? Trông nó tròn hay thẳng? Hãy so sánh với ${SHAPES[g1.target].name} con vừa tìm được – giống hay khác? Con chọn lại lần nữa xem nào!`);
+    setChat(`Con thử nhìn kỹ hình này nhé: nó có mấy đoạn khép kín hay tròn xoe? Hãy so sánh với ${SHAPES[g1.target].name} con vừa tìm được – giống hay khác? Con chọn lại lần nữa xem nào!`);
   }
 }
 

@@ -320,7 +320,7 @@ function finishCreation() {
           b.classList.add('wrong');
           snd('wrong');
           setTimeout(() => b.classList.remove('wrong'), 500);
-          setChat('Con hãy nhìn lại các mảnh hình trên trang giấy trắng nhé: đó là những hình gì có cạnh thẳng?');
+          setChat('Con hãy nhìn lại các mảnh hình trên trang giấy trắng nhé: đó là những hình quen thuộc nào con vừa ghép nhỉ?');
         }
       });
       qg.appendChild(b);

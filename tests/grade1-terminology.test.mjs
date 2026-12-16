@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+const ACTIVE_STUDENT_FILES = [
+  'main.js',
+  'games/game1-shapes.js',
+  'games/game2-cube.js',
+  'games/game3-robot.js',
+  'games/game4-measure.js',
+  'games/game5-clock.js',
+  'games/game7-cube3d.js',
+  'games/game8-tangram.js'
+];
+
+function stripComments(src) {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/(^|\s)\/\/.*$/gm, '$1');
+}
+
+const FORBIDDEN_PATTERNS = [
+  { label: 'cạnh', re: /(^|[^\p{L}])cạnh($|[^\p{L}])/iu },
+  { label: 'góc', re: /(^|[^\p{L}])góc($|[^\p{L}])/iu },
+  { label: 'tam giác đều', re: /tam\s+giác\s+đều/iu },
+  { label: 'tam giác cân', re: /tam\s+giác\s+cân/iu },
+  { label: 'tam giác nhọn', re: /tam\s+giác\s+nhọn/iu },
+  { label: 'tam giác vuông', re: /tam\s+giác\s+vuông/iu },
+  { label: 'tam giác tù', re: /tam\s+giác\s+tù/iu },
+  { label: 'đoạn thẳng', re: /đoạn\s+thẳng/iu },
+  { label: 'đường bao cong', re: /đường\s+bao\s+cong/iu }
+];
+
+test('Ngôn ngữ chuẩn Toán Lớp 1: không còn chữ cạnh, góc hay phân loại tam giác vượt cấp trong mã nguồn học sinh', () => {
+  for (const rel of ACTIVE_STUDENT_FILES) {
+    const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const content = stripComments(raw);
+    for (const { label, re } of FORBIDDEN_PATTERNS) {
+      const m = content.match(re);
+      assert.equal(m, null, `Phát hiện thuật ngữ vượt chuẩn Lớp 1 ("${label}") trong ${rel}`);
+    }
+  }
+});
+
+test('Game 1 Khu vườn hình học: đáp án giải thích hình tam giác, vuông, chữ nhật, tròn dùng đúng cách diễn đạt đoạn khép kín', () => {
+  const g1 = fs.readFileSync(path.join(ROOT, 'games/game1-shapes.js'), 'utf8');
+  assert.ok(g1.includes('Vì nó có 3 đoạn khép kín tạo thành hình tam giác'));
+  assert.ok(g1.includes('Vì nó có 4 đoạn khép kín'));
+  assert.ok(g1.includes('Vì nó có 4 đoạn bằng nhau khép kín tạo thành hình vuông'));
+  assert.ok(g1.includes('Vì nó có 2 đoạn dài và 2 đoạn ngắn khép kín tạo thành hình chữ nhật'));
+  assert.ok(g1.includes('Vì nó tròn xoe, không có đoạn nào'));
+});
