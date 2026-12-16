@@ -1143,16 +1143,16 @@ header { flex-wrap: wrap; gap: 8px; }
 .qimg { max-width: 100%; max-height: 220px; border-radius: 12px; vertical-align: middle; }
 .qimg.fig { float: right; margin: 0 0 10px 14px; max-width: 42%; border: 2px solid #e2e8f0; }
 
-/* Footer thương hiệu GIAOVIENAI */
+/* Footer thương hiệu Trường Tiểu học Lý Thường Kiệt */
 .gvai-brand-footer { display: flex; justify-content: center; margin-top: 22px; }
 .gvai-brand-link {
-  display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
-  background: rgba(15, 23, 42, 0.85); color: #fff;
-  border: 2px solid #fde047; border-radius: 999px; padding: 6px 16px 6px 7px;
+  display: inline-flex; align-items: center; gap: 12px; text-decoration: none;
+  background: rgba(15, 23, 42, 0.88); color: #fff;
+  border: 2px solid #fde047; border-radius: 999px; padding: 7px 20px 7px 8px;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22); transition: transform 0.15s;
 }
 .gvai-brand-link:hover { transform: translateY(-2px); }
-.gvai-brand-link img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #fde047; background: #fff; }
-.gvai-brand-link strong { display: block; font-size: 0.85rem; color: #fef08a; line-height: 1.2; }
-.gvai-brand-link span { display: block; font-size: 0.76rem; color: #bae6fd; }
+.gvai-brand-link img { width: 52px; height: 52px; border-radius: 50%; object-fit: contain; padding: 2px; border: 2px solid #fde047; background: #fff; }
+.gvai-brand-link strong { display: block; font-size: 0.94rem; color: #fef08a; line-height: 1.25; letter-spacing: 0.2px; }
+.gvai-brand-link span { display: block; font-size: 0.78rem; color: #bae6fd; }
 

@@ -683,7 +683,7 @@ export function showResult(gid, stars, message) {
     location: prof.location || 'home',
     members: prof.members || [],
     className: prof.className || 'Lớp 1',
-    schoolName: prof.schoolName || 'Vương quốc Toán học Lớp 1',
+    schoolName: prof.schoolName || 'Trường Tiểu học Lý Thường Kiệt',
     activityName: meta.name,
     score: calc.score,
     maxScore: 100,
@@ -1186,7 +1186,7 @@ if (CS) {
   CS.init({
     appId: 'toanhocvuilop1',
     appName: 'Sự kì diệu của Vương quốc Toán học – Lớp 1',
-    schoolDefault: 'Trường Tiểu học',
+    schoolDefault: 'Trường Tiểu học Lý Thường Kiệt',
     activities: GAME_META.map((m) => ({
       id: `g${m.n}`,
       short: `TT${m.n}`,
