@@ -250,9 +250,17 @@ function loadRound(r) {
 
   renderSubNav('navRow1', {
     onBack: () => { if (g1.round > 1) { g1.round--; loadRound(g1.round); } },
-    onNext: () => { if (g1.round < g1.totalRounds) { g1.round++; loadRound(g1.round); } },
+    onNext: () => {
+      if (g1.round < g1.totalRounds) {
+        g1.round++;
+        loadRound(g1.round);
+      } else {
+        showResult(1, 4, 'Con đã tìm được tất cả các hình trong khu vườn hình học! Thần Rùa Kim Quy rất tự hào!');
+      }
+    },
     canBack: g1.round > 1,
-    canNext: g1.round < g1.totalRounds
+    canNext: true,
+    nextLabel: g1.round < g1.totalRounds ? 'Tiếp tục ➡' : 'Hoàn thành ➡'
   });
 }
 

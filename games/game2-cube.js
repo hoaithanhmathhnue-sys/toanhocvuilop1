@@ -569,9 +569,17 @@ function loadPart4Challenge(qi) {
   setChat(`${cQ.q} Dũng sĩ hãy thử dùng chuột xoay khối 3D để kiểm chứng rồi chọn đáp án nhé!`);
 
   renderSubNav('navRow2', {
-    onBack: () => loadStep(3),
-    onNext: null,
+    onBack: () => (qi > 0 ? loadPart4Challenge(qi - 1) : loadStep(3)),
+    onNext: () => {
+      if (qi + 1 < CHALLENGE_QUESTIONS.length) {
+        loadPart4Challenge(qi + 1);
+      } else {
+        destroyThree();
+        showResult(2, 4, 'Con đã chinh phục trọn vẹn Phép màu hình khối! Thần Rùa Kim Quy rất khen ngợi con!');
+      }
+    },
     canBack: true,
-    canNext: false
+    canNext: true,
+    nextLabel: qi + 1 < CHALLENGE_QUESTIONS.length ? 'Sang Câu 2 ➡' : 'Hoàn thành ➡'
   });
 }

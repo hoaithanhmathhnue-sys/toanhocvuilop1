@@ -65,3 +65,20 @@ test('Game 2 Phép màu hình khối: câu hỏi xoay khối 3D nêu rõ màu s�
   assert.ok(g2.includes('controls.maxAzimuthAngle = Math.PI / 2'));
   assert.ok(g2.includes('lockOneFaceHorizontal: true'));
 });
+
+test('Nút Tiếp tục / Hoàn thành ở tất cả 7 trò chơi không bao giờ bị khóa mờ ở vòng cuối', () => {
+  const gameFiles = [
+    'games/game1-shapes.js',
+    'games/game2-cube.js',
+    'games/game3-robot.js',
+    'games/game4-measure.js',
+    'games/game5-clock.js',
+    'games/game7-cube3d.js',
+    'games/game8-tangram.js'
+  ];
+  for (const rel of gameFiles) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(!/canNext:\s*false\b/.test(src), `${rel} không được khóa nút Tiếp tục (canNext: false)`);
+    assert.ok(!/canNext:\s*g\d+\.(round|stage)\s*</.test(src), `${rel} không được vô hiệu hóa nút Tiếp tục ở vòng cuối`);
+  }
+});

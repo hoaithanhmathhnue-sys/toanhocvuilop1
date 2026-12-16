@@ -315,6 +315,8 @@ export function stopBGM() {
 /* ============ AUDIO & VOICE PLAYBACK ENGINE ============ */
 let currentAudio = null;
 let viVoice = null;
+let speechGen = 0;
+let speechFallbackTimer = null;
 
 function loadVoices() {
   if (!window.speechSynthesis) return;
@@ -340,6 +342,11 @@ if ('speechSynthesis' in window) {
 }
 
 export function stopSpeech() {
+  speechGen += 1;
+  if (speechFallbackTimer) {
+    clearTimeout(speechFallbackTimer);
+    speechFallbackTimer = null;
+  }
   if (currentAudio) {
     try {
       currentAudio.pause();
@@ -392,14 +399,19 @@ function splitTextChunks(text) {
   return res.length ? res : [text];
 }
 
-function playGoogleTTS(cleanText, onEnd, onError) {
+function playGoogleTTS(cleanText, gen, onEnd, onError) {
   const chunks = splitTextChunks(cleanText);
   let idx = 0;
 
   function playNextChunk() {
+    if (gen !== speechGen) return;
     if (idx >= chunks.length) {
       currentAudio = null;
-      if (onEnd) setTimeout(onEnd, 300);
+      if (onEnd) {
+        speechFallbackTimer = setTimeout(() => {
+          if (gen === speechGen) onEnd();
+        }, 300);
+      }
       return;
     }
     const chunk = chunks[idx++];
@@ -408,20 +420,23 @@ function playGoogleTTS(cleanText, onEnd, onError) {
     currentAudio = audio;
 
     let timer = setTimeout(() => {
+      if (gen !== speechGen) return;
       if (audio === currentAudio) {
         audio.pause();
         currentAudio = null;
         onError();
       }
-    }, 4500);
+    }, 3500);
 
     audio.onended = () => {
       clearTimeout(timer);
-      setTimeout(playNextChunk, 400);
+      if (gen !== speechGen) return;
+      speechFallbackTimer = setTimeout(playNextChunk, 300);
     };
 
     audio.onerror = () => {
       clearTimeout(timer);
+      if (gen !== speechGen) return;
       currentAudio = null;
       onError();
     };
@@ -430,6 +445,7 @@ function playGoogleTTS(cleanText, onEnd, onError) {
     if (promise && promise.catch) {
       promise.catch(() => {
         clearTimeout(timer);
+        if (gen !== speechGen) return;
         currentAudio = null;
         onError();
       });
@@ -447,35 +463,53 @@ export function speak(text, onEnd = null) {
     .trim();
 
   stopSpeech();
+  const myGen = speechGen;
+
+  let finished = false;
+  const finishOnce = () => {
+    if (finished || myGen !== speechGen) return;
+    finished = true;
+    if (speechFallbackTimer) {
+      clearTimeout(speechFallbackTimer);
+      speechFallbackTimer = null;
+    }
+    if (onEnd) onEnd();
+  };
 
   if (!cleanText) {
-    if (onEnd) onEnd();
+    finishOnce();
     return;
   }
 
-  const estimatedMs = Math.max(2500, Math.ceil(cleanText.length * 90));
+  const estimatedMs = Math.max(2200, Math.ceil(cleanText.length * 85));
 
   if (!state.sound) {
-    if (onEnd) setTimeout(onEnd, Math.min(estimatedMs, 3000));
+    speechFallbackTimer = setTimeout(finishOnce, Math.min(estimatedMs, 2500));
     return;
   }
 
   // Thử Google TTS tiếng Việt trước
-  playGoogleTTS(cleanText, onEnd, () => {
-    // Fallback: WebSpeech chỉ dùng khi CÓ VOICE TIẾNG VIỆT
+  playGoogleTTS(cleanText, myGen, finishOnce, () => {
+    if (myGen !== speechGen) return;
+    // Fallback: WebSpeech chỉ dùng khi CÓ VOICE TIẾNG VIỆT (kèm timeout dự phòng chống kẹt onend của Chrome/Edge)
     if ('speechSynthesis' in window && viVoice) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
       const u = new SpeechSynthesisUtterance(cleanText);
       u.voice = viVoice;
       u.lang = 'vi-VN';
       u.rate = 1.0;
-      u.onend = () => { if (onEnd) setTimeout(onEnd, 300); };
-      u.onerror = () => { if (onEnd) onEnd(); };
+      speechFallbackTimer = setTimeout(finishOnce, Math.min(estimatedMs + 1500, 6000));
+      u.onend = () => {
+        if (myGen !== speechGen) return;
+        if (speechFallbackTimer) clearTimeout(speechFallbackTimer);
+        speechFallbackTimer = setTimeout(finishOnce, 300);
+      };
+      u.onerror = finishOnce;
       window.speechSynthesis.speak(u);
     } else {
       // TUYỆT ĐỐI KHÔNG DÙNG GIỌNG ANH ĐỂ ĐỌC TIẾNG VIỆT
       // Kết thúc êm đẹp sau thời gian đọc ước lượng
-      if (onEnd) setTimeout(onEnd, Math.min(estimatedMs, 3500));
+      speechFallbackTimer = setTimeout(finishOnce, Math.min(estimatedMs, 3200));
     }
   });
 }
@@ -549,12 +583,14 @@ export function renderSubNav(containerId, { onBack, onNext, canBack = true, canN
 
   if (canBack && onBack) {
     document.getElementById(`${containerId}-back`)?.addEventListener('click', () => {
+      stopSpeech();
       snd('click');
       onBack();
     });
   }
   if (canNext && onNext) {
     document.getElementById(`${containerId}-next`)?.addEventListener('click', () => {
+      stopSpeech();
       snd('click');
       onNext();
     });

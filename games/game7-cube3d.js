@@ -821,9 +821,12 @@ function loadCastleTask() {
 
   renderSubNav('navRow7', {
     onBack: () => loadPart(3),
-    onNext: null,
+    onNext: () => {
+      showResult(7, 5, 'Chúc mừng dũng sĩ đã xuất sắc chinh phục toàn bộ 7 thử thách trong Vương quốc Toán học!');
+    },
     canBack: true,
-    canNext: false
+    canNext: true,
+    nextLabel: 'Hoàn thành ➡'
   });
 }
 

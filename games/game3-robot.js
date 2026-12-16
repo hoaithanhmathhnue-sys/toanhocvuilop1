@@ -30,7 +30,7 @@ function robotSVG(size = 38) {
   </svg>`;
 }
 
-let g3 = { round: 1, robot: [0, 0], star: [2, 2], steps: 4, moved: 0, cmd: [], levels: [], done: [] };
+let g3 = { round: 1, robot: [0, 0], star: [2, 2], steps: 4, moved: 0, cmd: [], levels: [], done: [], won: false, token: 0 };
 
 function genLevels() {
   const combos = [
@@ -55,6 +55,8 @@ export function initG3() {
 }
 
 function loadRound(r) {
+  g3.token += 1;
+  g3.won = false;
   const L = g3.levels[r - 1];
   g3.robot = [...L.robot];
   g3.star = [...L.star];
@@ -83,7 +85,7 @@ function loadRound(r) {
           <button class="dir-btn" id="dirDown">⬇</button>
           <button class="dir-btn" id="dirRight">➡</button>
         </div>
-        <div class="note-sm" style="margin-top:6px">⬆ Lên · ⬇ Xuống · ⬅ Trái · ➡ Phải</div>
+        <div class="note-sm" id="g3DirHint" style="margin-top:6px">⬆ Lên · ⬇ Xuống · ⬅ Trái · ➡ Phải</div>
       </div>
 
       <!-- Cột 3: Câu hỏi vị trí tương đối -->
@@ -101,9 +103,18 @@ function loadRound(r) {
 
   renderSubNav('navRow3', {
     onBack: () => { if (g3.round > 1) { g3.round--; loadRound(g3.round); } },
-    onNext: () => { if (g3.round < 3) { g3.round++; loadRound(g3.round); } },
+    onNext: () => {
+      g3.token += 1;
+      if (g3.round < 3) {
+        g3.round++;
+        loadRound(g3.round);
+      } else {
+        showResult(3, 3, 'Con đã chỉ đường cho rô-bốt vượt qua mọi vị trí trên lưới! Thần Rùa Kim Quy rất tự hào!');
+      }
+    },
     canBack: g3.round > 1,
-    canNext: g3.round < 3
+    canNext: true,
+    nextLabel: g3.round < 3 ? 'Tiếp tục ➡' : 'Hoàn thành ➡'
   });
 }
 
@@ -177,6 +188,8 @@ function askExpression(L) {
         b.classList.add('correct');
         snd('correct');
         rs.querySelectorAll('.reason-btn').forEach(x => { x.disabled = true; });
+        const dh = document.getElementById('g3DirHint');
+        if (dh) dh.innerHTML = '<b style="color:#15803d">👉 Bấm mũi tên đưa rô-bốt tới ô ⭐ nhé!</b>';
         setChat(`Chính xác! Ngôi sao ở ${labelMap[answer].replace('⭐ ', '').toLowerCase()} rô-bốt. Con giỏi quá! Bây giờ hãy điều khiển rô-bốt tới đó nhé!`);
       } else {
         b.classList.add('wrong');
@@ -192,6 +205,7 @@ function askExpression(L) {
 }
 
 function move(dir) {
+  if (g3.won) return;
   if (g3.moved >= g3.steps) {
     setChat('Con đã hết số bước rồi! Hãy bấm Chơi lại để thử lại nhé.');
     return;
@@ -232,18 +246,26 @@ function move(dir) {
 }
 
 function win() {
+  if (g3.won) return;
+  g3.won = true;
   snd('win');
-  g3.done.push(g3.round);
+  if (!g3.done.includes(g3.round)) g3.done.push(g3.round);
+  makePills('g3pills', 3, g3.round, g3.done);
   const cmdNames = { up: 'Lên', down: 'Xuống', left: 'Trái', right: 'Phải' };
   const chain = g3.cmd.map(c => cmdNames[c]).join(' → ');
+  const dh = document.getElementById('g3DirHint');
+  if (dh) dh.innerHTML = `<b style="color:#15803d">🎉 Đã tới ngôi sao! (${chain})</b>`;
+
+  const myToken = g3.token;
   setChat(`Chính xác! Rô-bốt đã đến ngôi sao theo đường đi: ${chain}. Dũng sĩ rất xuất sắc!`, true, () => {
     setTimeout(() => {
+      if (g3.token !== myToken) return;
       if (g3.round < 3) {
         g3.round++;
         loadRound(g3.round);
       } else {
         showResult(3, 3, 'Con đã chỉ đường cho rô-bốt vượt qua mọi vị trí trên lưới! Thần Rùa Kim Quy rất tự hào!');
       }
-    }, 1000);
+    }, 900);
   });
 }

@@ -116,9 +116,17 @@ function loadRound(r) {
 
   renderSubNav('navRow4', {
     onBack: () => { if (g4.round > 1) { g4.round--; loadRound(g4.round); } },
-    onNext: () => { if (g4.round < 3) { g4.round++; loadRound(g4.round); } },
+    onNext: () => {
+      if (g4.round < 3) {
+        g4.round++;
+        loadRound(g4.round);
+      } else {
+        showResult(4, 3, 'Con đã thực hành đo các đồ vật bằng thước cm thật chuẩn xác! Thần Rùa Kim Quy rất khen ngợi!');
+      }
+    },
     canBack: g4.round > 1,
-    canNext: g4.round < 3
+    canNext: true,
+    nextLabel: g4.round < 3 ? 'Tiếp tục ➡' : 'Hoàn thành ➡'
   });
 }
 

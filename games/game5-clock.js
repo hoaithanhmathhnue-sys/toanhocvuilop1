@@ -136,9 +136,13 @@ function loadClockTask(targetHour, timeName, expandQuestion, expandOpts) {
 
   renderSubNav('navRow5', {
     onBack: () => { if (g5.stage > 1) loadStage(g5.stage - 1); },
-    onNext: () => { if (g5.stage < 5) loadStage(g5.stage + 1); },
+    onNext: () => {
+      if (g5.stage < 5) loadStage(g5.stage + 1);
+      else showResult(5, 3, 'Con đã hiểu rõ xem giờ và các ngày trong tuần! Thần Rùa Kim Quy rất khen ngợi con!');
+    },
     canBack: g5.stage > 1,
-    canNext: g5.stage < 5
+    canNext: true,
+    nextLabel: g5.stage < 5 ? 'Tiếp tục ➡' : 'Hoàn thành ➡'
   });
 }
 
@@ -228,8 +232,12 @@ function loadDayQuestion(today, keyword, keyColor, answer, wrongs) {
 
   renderSubNav('navRow5', {
     onBack: () => { if (g5.stage > 1) loadStage(g5.stage - 1); },
-    onNext: () => { if (g5.stage < 5) loadStage(g5.stage + 1); },
+    onNext: () => {
+      if (g5.stage < 5) loadStage(g5.stage + 1);
+      else showResult(5, 3, 'Con đã hiểu rõ xem giờ và các ngày trong tuần! Thần Rùa Kim Quy rất khen ngợi con!');
+    },
     canBack: g5.stage > 1,
-    canNext: g5.stage < 5
+    canNext: true,
+    nextLabel: g5.stage < 5 ? 'Tiếp tục ➡' : 'Hoàn thành ➡'
   });
 }
