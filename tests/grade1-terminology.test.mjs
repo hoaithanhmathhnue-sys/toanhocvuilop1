@@ -55,3 +55,10 @@ test('Game 1 Khu vườn hình học: đáp án giải thích hình tam giác, v
   assert.ok(g1.includes('Vì nó chỉ có 3 đoạn khép kín'));
   assert.ok(g1.includes('Vì nó tròn xoe, không có đoạn nào'));
 });
+
+test('Game 2 Phép màu hình khối: câu hỏi xoay khối 3D nêu rõ màu sắc mặt cần xoay', () => {
+  const g2 = fs.readFileSync(path.join(ROOT, 'games/game2-cube.js'), 'utf8');
+  assert.ok(!g2.includes('Xoay mặt trái sang phải'), 'Không được dùng cách hỏi mơ hồ "Xoay mặt trái sang phải"');
+  assert.ok(g2.includes('Khi kéo xoay mặt màu đỏ sang bên trái, mặt mới hiện ra trước mắt em có màu gì?'));
+  assert.ok(g2.includes('Khi kéo xoay mặt màu xanh lá sang bên phải, mặt mới hiện ra trước mắt em có màu gì?'));
+});

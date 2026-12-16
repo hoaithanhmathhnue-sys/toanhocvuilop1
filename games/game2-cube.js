@@ -87,14 +87,18 @@ const FACES = [
 
 const CHALLENGE_QUESTIONS = [
   {
-    q: 'Xoay mặt đỏ sang bên trái thì em sẽ nhìn thấy màu gì?',
+    q: 'Khi kéo xoay mặt màu đỏ sang bên trái, mặt mới hiện ra trước mắt em có màu gì?',
     ansIdx: 4, // màu vàng
-    hint: 'Mặt đỏ ở phía trước. Con dùng chuột xoay khối sang trái xem mặt bên phải (vàng) sẽ chạy ra đâu nhé!'
+    choices: [4, 5, 1], // vàng, xanh lá, tím
+    cameraPos: [0, 1.8, 4.2], // Hướng mặt màu đỏ ra trước mặt em
+    hint: 'Mặt màu đỏ đang ở ngay trước mắt con. Con hãy đặt chuột lên mặt màu đỏ rồi kéo sang bên trái xem mặt màu gì hiện ra nhé!'
   },
   {
-    q: 'Xoay mặt trái sang phải thì em thấy màu gì?',
+    q: 'Khi kéo xoay mặt màu xanh lá sang bên phải, mặt mới hiện ra trước mắt em có màu gì?',
     ansIdx: 1, // màu tím
-    hint: 'Mặt trái là mặt màu xanh lá. Dũng sĩ hãy xoay khối 3D để xem mặt phía sau (tím) sẽ xuất hiện ở đâu nhé!'
+    choices: [1, 0, 4], // tím, đỏ, vàng
+    cameraPos: [-4.2, 1.8, 0], // Hướng mặt màu xanh lá ra trước mặt em
+    hint: 'Mặt màu xanh lá đang ở ngay trước mắt con. Con hãy đặt chuột lên mặt màu xanh lá rồi kéo sang bên phải xem mặt màu gì hiện ra nhé!'
   }
 ];
 
@@ -125,7 +129,7 @@ function destroyThree() {
   threeScene = null; threeCamera = null; cubeMesh = null;
 }
 
-function createThreeCube(container) {
+function createThreeCube(container, cameraPos = [2.8, 2.2, 3.5]) {
   destroyThree();
   const w = Math.min(container.clientWidth || 320, 320);
   const h = 280;
@@ -134,7 +138,7 @@ function createThreeCube(container) {
   threeScene.background = new THREE.Color(0xffffff);
 
   threeCamera = new THREE.PerspectiveCamera(50, w / h, 0.1, 1000);
-  threeCamera.position.set(2.8, 2.2, 3.5);
+  threeCamera.position.set(cameraPos[0], cameraPos[1], cameraPos[2]);
   threeCamera.lookAt(0, 0, 0);
 
   threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -417,7 +421,10 @@ function loadPart4Challenge(qi) {
   a.innerHTML = `
     <div class="prompt-box">🎮 Thử thách 2.4 (Câu ${qi + 1}/2): <b>${cQ.q}</b></div>
     <div style="display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:center;margin:12px 0">
-      <div id="g2ThreeWrapChal" style="width:320px;height:270px;display:flex;justify-content:center;align-items:center"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div id="g2ThreeWrapChal" style="width:320px;height:270px;display:flex;justify-content:center;align-items:center"></div>
+        <button class="action-btn btn-blue" id="g2ResetView" style="padding:6px 14px;font-size:0.86rem;min-height:auto">🔄 Đặt lại vị trí ban đầu</button>
+      </div>
       <div style="flex:1 1 300px;max-width:380px">
         <div class="prompt-box" style="font-size:0.95rem">❓ Hãy chọn màu con nhìn thấy:</div>
         <div class="reason-grid" id="g2ChalChoices"></div>
@@ -428,11 +435,20 @@ function loadPart4Challenge(qi) {
 
   loadThreeJS(() => {
     const w = document.getElementById('g2ThreeWrapChal');
-    if (w) createThreeCube(w);
+    if (w) createThreeCube(w, cQ.cameraPos);
+  });
+
+  document.getElementById('g2ResetView')?.addEventListener('click', () => {
+    snd('click');
+    if (threeCamera && controls) {
+      threeCamera.position.set(cQ.cameraPos[0], cQ.cameraPos[1], cQ.cameraPos[2]);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
   });
 
   const correctIdx = cQ.ansIdx;
-  const opts = [correctIdx, (correctIdx + 1) % 6, (correctIdx + 3) % 6].sort(() => Math.random() - 0.5);
+  const opts = [...(cQ.choices || [correctIdx, (correctIdx + 1) % 6, (correctIdx + 3) % 6])].sort(() => Math.random() - 0.5);
 
   const grid = document.getElementById('g2ChalChoices');
   opts.forEach(idx => {
