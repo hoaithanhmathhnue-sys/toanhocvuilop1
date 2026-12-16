@@ -26,7 +26,19 @@
   const DEFAULT_TEACHER_PIN = "2026";
   const PIN_SALT = "gvai_toan1_pin_salt_v1::";
 
-  const DEFAULT_GROUPS = ["Tổ 1", "Tổ 2", "Tổ 3", "Tổ 4"];
+  const DEFAULT_GROUPS = ["Nhóm 1", "Nhóm 2", "Nhóm 3", "Nhóm 4"];
+
+  function normalizeGroupName(g) {
+    const s = String(g || "").trim();
+    const m = s.match(/^tổ\s*(\d+)$/i);
+    return m ? `Nhóm ${m[1]}` : s;
+  }
+
+  function normalizeGroupsList(arr) {
+    if (!Array.isArray(arr) || !arr.length) return DEFAULT_GROUPS.slice();
+    const out = arr.map(normalizeGroupName).filter(Boolean);
+    return out.length ? out : DEFAULT_GROUPS.slice();
+  }
 
   // ==================== FIRESTORE RULES CHUẨN (CHO NÚT COPY TRONG APP) ====================
   const FIRESTORE_RULES_TEXT = `rules_version = '2';
@@ -988,7 +1000,8 @@ service cloud.firestore {
     const saved = readJsonLS(getProfileKey(), null);
     PROFILE = Object.assign(getDefaultProfile(), saved || {});
     if (!Array.isArray(PROFILE.roster)) PROFILE.roster = [];
-    if (!Array.isArray(PROFILE.groups) || !PROFILE.groups.length) PROFILE.groups = DEFAULT_GROUPS.slice();
+    PROFILE.groups = normalizeGroupsList(PROFILE.groups);
+    if (PROFILE.groupName) PROFILE.groupName = normalizeGroupName(PROFILE.groupName);
     if (!Array.isArray(PROFILE.members)) PROFILE.members = [];
     return PROFILE;
   }
@@ -1136,7 +1149,7 @@ service cloud.firestore {
       teacherId: cls.teacherId || codeData.teacherId || "",
       teacherName: cls.teacherName || codeData.teacherName || "",
       roster: Array.isArray(cls.roster) ? cls.roster : [],
-      groups: Array.isArray(cls.groups) && cls.groups.length ? cls.groups : DEFAULT_GROUPS.slice(),
+      groups: normalizeGroupsList(cls.groups),
       allowFreeName: cls.allowFreeName !== false
     });
     return PROFILE;
@@ -1734,7 +1747,7 @@ body.cs-student-invite .cs-gate-trigger{display:none!important}
       location: PROFILE.location || "home",
       playMode: PROFILE.playMode || "individual",
       studentName: PROFILE.studentName || "",
-      groupName: PROFILE.groupName || (PROFILE.groups[0] || "Tổ 1"),
+      groupName: normalizeGroupName(PROFILE.groupName) || (normalizeGroupsList(PROFILE.groups)[0] || "Nhóm 1"),
       members: (PROFILE.members || []).slice(),
       sessionTag: PROFILE.sessionTag || "",
       searchRoster: ""
@@ -1749,7 +1762,7 @@ body.cs-student-invite .cs-gate-trigger{display:none!important}
       const filteredRoster = draft.searchRoster
         ? roster.filter((n) => n.toLowerCase().includes(draft.searchRoster.toLowerCase()))
         : roster;
-      const groups = PROFILE.groups && PROFILE.groups.length ? PROFILE.groups : DEFAULT_GROUPS;
+      const groups = normalizeGroupsList(PROFILE.groups);
 
       body.innerHTML = `
         <!-- Kết nối lớp -->
@@ -1815,7 +1828,7 @@ body.cs-student-invite .cs-gate-trigger{display:none!important}
           </div>
         ` : `
           <div class="cs-card amber">
-            <span class="cs-lbl">3️⃣ Chọn Nhóm / Tổ của các em</span>
+            <span class="cs-lbl">3️⃣ Chọn Nhóm của các em</span>
             <div class="cs-row">
               ${groups.map((gn) => `
                 <button class="cs-name-chip ${draft.groupName === gn ? "selected" : ""}" style="min-width:105px" data-pick-group="${esc(gn)}">
@@ -1825,7 +1838,7 @@ body.cs-student-invite .cs-gate-trigger{display:none!important}
             </div>
             <div>
               <label class="cs-lbl" for="csGroupNameInp">Hoặc gõ tên Nhóm riêng:</label>
-              <input class="cs-inp" id="csGroupNameInp" placeholder="Ví dụ: Nhóm Mặt Trời / Tổ 1" value="${esc(draft.groupName)}">
+              <input class="cs-inp" id="csGroupNameInp" placeholder="Ví dụ: Nhóm Mặt Trời, Nhóm 1" value="${esc(draft.groupName)}">
             </div>
             ${roster.length ? `
               <div>
@@ -2803,8 +2816,8 @@ body.cs-student-invite .cs-gate-trigger{display:none!important}
             <input class="cs-inp" id="csFrmSchool" placeholder="Trường Tiểu học..." value="${esc(editCls ? editCls.schoolName : APP_META.schoolDefault)}">
           </div>
           <div>
-            <label class="cs-lbl">Danh sách Nhóm / Tổ mặc định (cách nhau dấu phẩy)</label>
-            <input class="cs-inp" id="csFrmGroups" value="${esc(editCls ? (editCls.groups || []).join(", ") : DEFAULT_GROUPS.join(", "))}">
+            <label class="cs-lbl">Danh sách Nhóm mặc định (cách nhau dấu phẩy)</label>
+            <input class="cs-inp" id="csFrmGroups" value="${esc(editCls ? normalizeGroupsList(editCls.groups).join(", ") : DEFAULT_GROUPS.join(", "))}">
           </div>
         </div>
         <div>
@@ -2857,7 +2870,7 @@ body.cs-student-invite .cs-gate-trigger{display:none!important}
         saveProfile({
           classCode: c.classCode, classId: c.id, className: c.className,
           schoolName: c.schoolName || "", teacherId: c.teacherId, teacherName: c.teacherName || "",
-          roster: c.roster || [], groups: c.groups || DEFAULT_GROUPS.slice(),
+          roster: c.roster || [], groups: normalizeGroupsList(c.groups),
           allowFreeName: c.allowFreeName !== false
         });
         toast(`✅ Đã gắn máy này vào ${c.className}!`);

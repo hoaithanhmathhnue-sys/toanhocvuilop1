@@ -82,3 +82,11 @@ test('Nút Tiếp tục / Hoàn thành ở tất cả 7 trò chơi không bao gi
     assert.ok(!/canNext:\s*g\d+\.(round|stage)\s*</.test(src), `${rel} không được vô hiệu hóa nút Tiếp tục ở vòng cuối`);
   }
 });
+
+test('Chọn nhóm trong classroom-sync.js dùng Nhóm 1, 2, 3, 4 và bỏ chữ Tổ', () => {
+  const cs = fs.readFileSync(path.join(ROOT, 'public/lib/classroom-sync.js'), 'utf8');
+  assert.ok(cs.includes('["Nhóm 1", "Nhóm 2", "Nhóm 3", "Nhóm 4"]'));
+  assert.ok(cs.includes('Chọn Nhóm của các em'));
+  assert.ok(!cs.includes('Chọn Nhóm / Tổ'));
+  assert.ok(!cs.includes('Danh sách Nhóm / Tổ'));
+});
